@@ -1,0 +1,2987 @@
+<!DOCTYPE html>
+<html lang="es-419">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="aurora">
+  <title>Estudio Cinematográfico Procedural · CRISTAL TV / GALDR TV</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Aurora palette tokens */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series & broadcast accents */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Shared semantic tokens */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --stage-overlay: rgba(12, 18, 20, 0.84);
+      --stage-scrim: linear-gradient(180deg, rgba(12, 18, 20, 0.55) 0%, rgba(12, 18, 20, 0) 28%, rgba(12, 18, 20, 0) 58%, rgba(12, 18, 20, 0.92) 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Header */
+    .studio-header {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .studio-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .studio-subtitle {
+      margin: 0;
+      max-width: 72ch;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+
+    /* Tonal mineral panels */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    /* Broadcast MCR Top Layout */
+    .broadcast-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: stretch;
+    }
+
+    /* Cinema / Broadcast Stage */
+    .stage-wrapper {
+      position: relative;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      overflow: hidden;
+      min-height: 410px;
+      display: flex;
+      flex-direction: column;
+    }
+    #cinema-canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 410px;
+      display: block;
+      cursor: grab;
+    }
+    #cinema-canvas:active { cursor: grabbing; }
+
+    .stage-scrim {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: var(--stage-scrim);
+    }
+
+    .stage-hud-top {
+      pointer-events: none;
+      position: absolute;
+      top: var(--space-md);
+      left: var(--space-md);
+      right: var(--space-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+    .bus-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: var(--label-tracking);
+      background: var(--stage-overlay);
+      border: var(--hairline-strong);
+      color: var(--on-surface);
+    }
+    .bus-tag.is-pgm {
+      background: var(--sage-tint);
+      border-color: var(--tertiary);
+      color: var(--tertiary);
+    }
+    .bus-tag.is-pvw {
+      background: var(--amber-tint);
+      border-color: var(--data-3);
+      color: var(--data-3);
+    }
+
+    /* Live Comic Overlay (when Cómics Vivos mode plays) */
+    .comic-stage-overlay {
+      position: absolute;
+      top: 3.25rem;
+      right: var(--space-md);
+      width: min(320px, 46%);
+      background: var(--stage-overlay);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      display: none;
+      flex-direction: column;
+      gap: var(--space-xs);
+      pointer-events: none;
+    }
+    .comic-stage-overlay.is-visible { display: flex; }
+
+    /* Triple Lower-Third Broadcast Overlay */
+    .lower-third {
+      position: absolute;
+      left: var(--space-md);
+      right: var(--space-md);
+      bottom: var(--space-md);
+      background: var(--stage-overlay);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      pointer-events: none;
+    }
+    .lt-layer-1 {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--data-3);
+      letter-spacing: 0.04em;
+    }
+    .lt-layer-2 {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .lt-layer-3 {
+      font-size: var(--body-size);
+      color: var(--primary);
+    }
+
+    /* Telemetry strip below stage */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: var(--space-sm);
+    }
+    .metric-tile {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .metric-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .metric-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+
+    /* Buttons & Interactive Controls */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--body-size);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--primary-container);
+      border-color: var(--primary);
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+    }
+    .btn-onair {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--tertiary);
+    }
+    .btn-onair:hover:not(:disabled) {
+      background: var(--tertiary);
+      color: var(--on-primary);
+    }
+    .btn-danger {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error);
+    }
+    .btn-sm {
+      min-height: 44px;
+      padding: 0 var(--space-sm);
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+    }
+
+    /* Form Fields */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .input-control, .select-control, .textarea-control {
+      width: 100%;
+      min-height: 44px;
+      background: var(--background);
+      color: var(--on-surface);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--body-size);
+      transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .select-control { padding-right: var(--space-xl); }
+    .textarea-control {
+      min-height: 112px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .input-control:focus, .select-control:focus, .textarea-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--cyan-tint);
+    }
+    .range-control {
+      width: 100%;
+      accent-color: var(--primary);
+      min-height: 32px;
+      cursor: pointer;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    /* Module Navigation Bar */
+    .module-nav {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-xs);
+    }
+    .module-tab {
+      min-height: 52px;
+      padding: var(--space-sm) var(--space-md);
+      border: 1px solid transparent;
+      border-radius: var(--rounded);
+      background: transparent;
+      color: var(--on-surface-variant);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+    }
+    .module-tab:hover {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .module-tab.is-active {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+      color: var(--on-surface);
+    }
+    .module-tab-num {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+    .module-tab-name {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--body-size);
+    }
+
+    .module-section { display: none; }
+    .module-section.is-active { display: grid; gap: var(--space-lg); }
+
+    .two-col-studio {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Recessed Well */
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    /* Lip-Sync 3-Band Meters */
+    .band-meter-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .band-meter-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .band-meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .meter-track {
+      height: 10px;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--rounded-full);
+      background: var(--primary);
+      transition: width 60ms linear;
+    }
+    .meter-fill.is-sage { background: var(--tertiary); }
+    .meter-fill.is-amber { background: var(--data-3); }
+    .meter-fill.is-coral { background: var(--data-4); }
+
+    /* 33-Rune Keyboard Grid */
+    .rune-keyboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+      gap: var(--space-xs);
+    }
+    .rune-key {
+      min-height: 68px;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-xs);
+      color: var(--on-surface);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .rune-key:hover {
+      border-color: var(--primary);
+      background: var(--surface-container-high);
+    }
+    .rune-key.is-playing {
+      border-color: var(--tertiary);
+      background: var(--sage-tint);
+      transform: translateY(-2px);
+    }
+    .rune-glyph {
+      font-size: 1.35rem;
+      line-height: 1;
+      color: var(--on-surface);
+    }
+    .rune-name {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--primary);
+    }
+    .rune-hz {
+      font-family: var(--font-label);
+      font-size: 0.65rem;
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Spectrum Canvas */
+    #spectrum-canvas {
+      width: 100%;
+      height: 160px;
+      min-height: 160px;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      display: block;
+    }
+
+    /* Comic 4-Panel Grid */
+    .comic-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .comic-panel-card {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+    .comic-panel-card.is-active {
+      border-color: var(--primary);
+      background: var(--surface-container-low);
+    }
+    .comic-svg {
+      width: 100%;
+      height: 110px;
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      display: block;
+    }
+
+    /* Schedule Table & Queue */
+    .schedule-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .schedule-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) auto;
+      gap: var(--space-sm);
+      align-items: center;
+      padding: var(--space-sm);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .schedule-row.is-live {
+      border-color: var(--tertiary);
+      background: var(--sage-tint);
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+    }
+    .status-chip.is-pvw {
+      background: var(--amber-tint);
+      color: var(--data-3);
+      border-color: color-mix(in srgb, var(--data-3) 35%, transparent);
+    }
+    .status-chip.is-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+
+    .code-readout {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--on-surface-variant);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+
+    .inline-feedback {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      min-height: 1.2em;
+    }
+    .inline-feedback.is-warn { color: var(--data-3); }
+    .inline-feedback.is-err { color: var(--error); }
+
+    .source-footer {
+      border-top: var(--hairline);
+      padding-top: var(--space-md);
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    @media (max-width: 960px) {
+      .broadcast-grid,
+      .two-col-studio {
+        grid-template-columns: 1fr;
+      }
+      .module-nav {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid { padding: var(--space-sm); gap: var(--space-md); }
+      .panel { padding: var(--space-md); }
+      .comic-grid { grid-template-columns: 1fr; }
+      .schedule-row { grid-template-columns: 1fr; }
+      .comic-stage-overlay { width: calc(100% - 2 * var(--space-md)); top: 3rem; right: var(--space-md); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <!-- Encabezado del Estudio -->
+    <header class="studio-header">
+      <h1 class="studio-title">Estudio Cinematográfico Procedural · CRISTAL TV / GALDR TV</h1>
+      <p class="studio-subtitle">
+        Motor creativo determinista integrado en el Master Control Room (MCR). Crea avatares 3D con piel SSS y Lip-Sync fonético de 3 bandas, produce rock nórdico con las 33 runas a 261.6256 Hz y compila sagas o cómics vivos en paquetes .galdr.json listos para volcado en directo al bus ON AIR / PGM.
+      </p>
+    </header>
+
+    <!-- Pantalla Maestra de Emisión (PGM / PVW) + Consola MCR -->
+    <section class="broadcast-grid" aria-label="Master Control Room y Pantalla de Emisión">
+      <!-- Pantalla de Cine / Monitor PGM-PVW -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="data-label">Monitor Maestro de Señal</span>
+            <h2 class="panel-title" id="stage-program-title">El Llamado de los Daneses (Beowulf I)</h2>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="btn-view-pgm" onclick="switchMonitorBus('PGM')">Ver Bus PGM</button>
+            <button type="button" class="btn btn-sm" id="btn-view-pvw" onclick="switchMonitorBus('PVW')">Ver Bus PVW</button>
+          </div>
+        </div>
+
+        <div class="stage-wrapper">
+          <canvas id="cinema-canvas" aria-label="Escenario 3D Procedural de Avatares y Biopíxeles"></canvas>
+          <div class="stage-scrim" aria-hidden="true"></div>
+
+          <div class="stage-hud-top">
+            <span class="bus-tag is-pgm" id="hud-bus-badge">ON AIR · PGM</span>
+            <span class="bus-tag" id="hud-cam-badge">CÁMARA: PRIMER_PLANO · MORFOLOGÍA 0.00</span>
+          </div>
+
+          <div class="comic-stage-overlay" id="comic-stage-overlay" aria-live="polite">
+            <span class="data-label" id="comic-stage-caption">VIÑETA 1/4 · CÓMIC VIVO</span>
+            <svg id="comic-stage-svg" class="comic-svg" viewBox="0 0 280 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+          </div>
+
+          <div class="lower-third" id="triple-lower-third" aria-live="polite">
+            <div class="lt-layer-1" id="lt-old-english">ᚸ Gar — Hwæt we gardena in geardagum</div>
+            <div class="lt-layer-2" id="lt-modern-english">“Lo! We of the Spear-Danes in days of yore…”</div>
+            <div class="lt-layer-3" id="lt-spanish">¡Escuchad! Nosotros, de los daneses de la lanza en días de antaño…</div>
+          </div>
+        </div>
+
+        <div class="telemetry-strip">
+          <div class="metric-tile">
+            <span class="data-label">Presupuesto Frame</span>
+            <span class="metric-value" id="tel-fps">60.0 FPS</span>
+            <span class="metric-delta" id="tel-frametime">16.667 ms · Stride=7</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Biopíxeles GPU</span>
+            <span class="metric-value" id="tel-particles">2,500 pts</span>
+            <span class="metric-delta" id="tel-cauchy">Cauchy n(λ) · Curl</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Auto-Ducking</span>
+            <span class="metric-value" id="tel-ducking">0%</span>
+            <span class="metric-delta" id="tel-voice-hz">Voz base: 102 Hz</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Tiempo Emisión</span>
+            <span class="metric-value" id="tel-clock">00:00.0</span>
+            <span class="metric-delta" id="tel-state">En espera · Listo</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Consola MCR: Volcado ON AIR / PGM + Parrilla 24h -->
+      <aside class="panel" aria-label="Consola MCR y Parrilla 24h">
+        <div class="panel-header">
+          <div>
+            <span class="data-label">Master Control Room · El Arquitecto</span>
+            <h2 class="panel-title">Conmutador PGM / PVW</h2>
+          </div>
+          <span class="status-chip" id="mcr-fsm-status">FSM PROVEN</span>
+        </div>
+
+        <div class="well">
+          <div class="data-label">Volcado en Directo hacia CRISTAL TV</div>
+          <div id="pvw-summary" style="font-size: var(--body-size); color: var(--on-surface);">
+            PVW listo: Avatar Maya Vance (195 Hz) · Morfogénesis 0.15
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-onair" onclick="dumpToOnAir('CUT')">CUT → ON AIR (PGM)</button>
+            <button type="button" class="btn btn-primary" onclick="dumpToOnAir('AUTO')">AUTO (Transición 0.8s)</button>
+            <button type="button" class="btn" id="btn-play-pgm" onclick="toggleProgramPlayback()">▶ Reproducir Emisión</button>
+            <button type="button" class="btn btn-danger" onclick="stopAllAudioAndPlayback()">■ Detener</button>
+          </div>
+          <div class="inline-feedback" id="mcr-feedback" role="status">Sistema sincronizado con la grilla de 24h.</div>
+        </div>
+
+        <div class="well">
+          <div class="panel-header">
+            <span class="data-label">Parrilla 24h y Cola de Producción (.galdr)</span>
+            <button type="button" class="btn btn-sm" onclick="queueCurrentStudioItem()">+ Añadir a Parrilla</button>
+          </div>
+          <div class="schedule-list" id="schedule-list"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Selector de los Tres Módulos del Estudio -->
+    <nav class="module-nav" aria-label="Módulos del Estudio Cinematográfico">
+      <button type="button" class="module-tab is-active" id="tab-mod-1" onclick="selectModule(1)">
+        <span class="module-tab-num">Módulo 01 · Morfogénesis &amp; Rostro</span>
+        <span class="module-tab-name">Avatares 3D, Piel SSS y Lip-Sync 3 Bandas</span>
+      </button>
+      <button type="button" class="module-tab" id="tab-mod-2" onclick="selectModule(2)">
+        <span class="module-tab-num">Módulo 02 · Audio DSP &amp; P33</span>
+        <span class="module-tab-name">Rock Nórdico, Tagelharpa y Vocoder Rúnico</span>
+      </button>
+      <button type="button" class="module-tab" id="tab-mod-3" onclick="selectModule(3)">
+        <span class="module-tab-num">Módulo 03 · Dirección &amp; Paquete .galdr</span>
+        <span class="module-tab-name">Guionista Procedural, Aventuras y Cómics Vivos</span>
+      </button>
+    </nav>
+
+    <!-- MÓDULO 1: Generador de Personajes y Avatares 3D Hiperrealistas -->
+    <section class="module-section is-active" id="module-1" aria-label="Generador de Personajes y Avatares 3D">
+      <div class="two-col-studio">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="data-label">Elenco Procedural · agents_crew.json</span>
+              <h2 class="panel-title">Configuración Biométrica y Shader SSS</h2>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="sendAvatarToPreview()">Cargar en PVW</button>
+          </div>
+
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="avatar-preset">Agente del Canal (9 Perfiles)</label>
+              <select class="select-control" id="avatar-preset" onchange="applyAgentPreset(this.value)"></select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="avatar-sdf">Silueta SDF Destino (Biopíxeles)</label>
+              <select class="select-control" id="avatar-sdf" onchange="updateAvatarParams()">
+                <option value="runa_gar">Runa Gar (ᚸ · Lanza)</option>
+                <option value="runa_os">Runa Os (ᚩ · Sabiduría)</option>
+                <option value="drakkar">Drakkar Nórdico (Nave)</option>
+                <option value="yggdrasil">Yggdrasil (Árbol del Mundo)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="avatar-skin-tone">Tono de Piel SSS (Subsurface Scattering)</label>
+              <select class="select-control" id="avatar-skin-tone" onchange="updateAvatarParams()">
+                <option value="warm_nordic">Nórdico Cálido (#e2b49a)</option>
+                <option value="amber_bronze">Bronce Ámbar (#c9967a)</option>
+                <option value="olive_sage">Oliva Terracota (#c68b6e)</option>
+                <option value="ivory_pale">Marfil Clásico (#f1cbb5)</option>
+                <option value="deep_ochre">Ocre Profundo (#b87d65)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="avatar-fresnel">Tinte Fresnel y Núcleo Biopíxel</label>
+              <select class="select-control" id="avatar-fresnel" onchange="updateAvatarParams()">
+                <option value="cyan_galdr">Cian Galdr (#63c7d6)</option>
+                <option value="amber_rune">Ámbar Rúnico (#e8b954)</option>
+                <option value="sage_cosmos">Verde Cosmos (#87d69b)</option>
+                <option value="coral_skald">Coral Fuego (#f08c70)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="slider-morph">uMorphProgress (0.0 Sólido ↔ 1.0 Biopíxeles)</label>
+              <input type="range" class="range-control" id="slider-morph" min="0" max="1" step="0.01" value="0.15" oninput="syncMorphFromSlider(this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="num-morph">Valor Exacto Morfogénesis</label>
+              <input type="number" class="input-control" id="num-morph" min="0" max="1" step="0.01" value="0.15" oninput="syncMorphFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="slider-curl">Turbulencia Curl Noise</label>
+              <input type="range" class="range-control" id="slider-curl" min="0.1" max="2.5" step="0.05" value="1.2" oninput="syncCurlFromSlider(this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="num-pitch">Frecuencia Fundamental Voz (Hz)</label>
+              <input type="number" class="input-control" id="num-pitch" min="75" max="260" step="1" value="195" oninput="updateAvatarParams()">
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="data-label">Sintetizador de Formantes + Analizador FFT</span>
+              <h2 class="panel-title">Lip-Sync Fonético de 3 Bandas (Español)</h2>
+            </div>
+            <span class="status-chip is-cyan" id="lipsync-status">FFT 512 bins · 0 Alloc</span>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="lipsync-phrase">Frase de Prueba en Español o Inglés Antiguo</label>
+            <input type="text" class="input-control" id="lipsync-phrase" value="Bajo el cielo del norte las runas despiertan con luz y música.">
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="speakLipSyncTest()">▶ Recitar con Formantes (Lip-Sync)</button>
+            <button type="button" class="btn" onclick="loadLipSyncPreset('es')">Preset Español</button>
+            <button type="button" class="btn" onclick="loadLipSyncPreset('oe')">Preset Inglés Antiguo</button>
+            <button type="button" class="btn btn-onair" onclick="dumpAvatarDirectly()">Volcar Avatar a ON AIR</button>
+          </div>
+
+          <div class="well">
+            <span class="data-label">Descomposición Espectral en Tiempo Real</span>
+            <div class="band-meter-list">
+              <div class="band-meter-item">
+                <div class="band-meter-head">
+                  <span>Graves (100–400 Hz) · Apertura Mandíbula (jawOpen)</span>
+                  <span id="val-jaw">0%</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill" id="bar-jaw"></div></div>
+              </div>
+              <div class="band-meter-item">
+                <div class="band-meter-head">
+                  <span>Medios (400–2000 Hz) · Redondez Labial O/U (mouthFunnel)</span>
+                  <span id="val-funnel">0%</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill is-amber" id="bar-funnel"></div></div>
+              </div>
+              <div class="band-meter-item">
+                <div class="band-meter-head">
+                  <span>Agudos / Sibilantes (4000–8000 Hz) · S / F / Þ (mouthStretch)</span>
+                  <span id="val-stretch">0%</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill is-sage" id="bar-stretch"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inline-feedback" id="avatar-feedback" role="status">Listo para sintetizar formantes F1, F2, F3 y deformar malla 3D.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÓDULO 2: Laboratorio de Rock Nórdico y Producción Sonoro-Rúnica -->
+    <section class="module-section" id="module-2" aria-label="Laboratorio de Rock Nórdico y Producción Sonoro-Rúnica">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="data-label">Matriz Futhorc de 33 Runas · Base 261.6256 Hz</span>
+            <h2 class="panel-title">Teclado Procedural y Vocoder Rúnico</h2>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="playRuneArrangement()">▶ Tocar Arreglo Rock Nórdico</button>
+            <button type="button" class="btn btn-onair" onclick="dumpMusicToOnAir()">Volcar Música a ON AIR (PGM)</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group">
+            <label class="field-label" for="music-instrument">Motor de Síntesis Activo</label>
+            <select class="select-control" id="music-instrument" onchange="updateMusicSettings()">
+              <option value="tagelharpa">Tagelharpa (Cuerda Frotada + Resonancia)</option>
+              <option value="vocoder">Vocoder Rúnico (Formantes F1/F2/F3 @ 261.6256 Hz)</option>
+              <option value="lur">Cuerno Lur (Viento Grave Nórdico)</option>
+              <option value="tambor">Tambor de Marco (Percusión + Subgrave)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="music-tuning">Afinación Matemática</label>
+            <select class="select-control" id="music-tuning" onchange="renderRuneKeyboard()">
+              <option value="edo33">261.6256 Hz · 33-EDO (2^(i/33))</option>
+              <option value="primes33">261.6256 Hz · Armónica de Primos (p / 2^⌊log₂p⌋)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="slider-bpm">Tempo Global (BPM)</label>
+            <input type="range" class="range-control" id="slider-bpm" min="60" max="148" step="2" value="84" oninput="syncBpmFromSlider(this.value)">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="num-bpm">BPM Exacto</label>
+            <input type="number" class="input-control" id="num-bpm" min="60" max="148" step="1" value="84" oninput="syncBpmFromNumber(this.value)">
+          </div>
+        </div>
+
+        <div class="rune-keyboard" id="rune-keyboard" role="group" aria-label="Teclado de 33 runas del Futhorc"></div>
+
+        <div class="two-col-studio">
+          <div class="well">
+            <div class="field-group">
+              <label class="field-label" for="rune-lyric-input">Texto / Letra para Codificar en Runas y Primos de Gödel</label>
+              <input type="text" class="input-control" id="rune-lyric-input" value="fuego tormenta lanza canto del norte" oninput="encodePhraseToRunes()">
+            </div>
+            <div class="data-label" id="godel-readout">Runas: ᚠ ᚢ ᛖ ᚷ ᚩ · Producto Gödel calculado</div>
+            <div class="inline-feedback" id="music-feedback" role="status">Haz clic en cualquier runa para disparar síntesis Web Audio a 261.6256 Hz.</div>
+          </div>
+
+          <div class="well">
+            <span class="data-label">Analizador Espectral FFT + Reactividad Cauchy</span>
+            <canvas id="spectrum-canvas" aria-label="Espectro de audio en tiempo real"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÓDULO 3: Director Escénico y Guionista Procedural -->
+    <section class="module-section" id="module-3" aria-label="Director Escénico y Guionista Procedural">
+      <div class="two-col-studio">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="data-label">GaldrStoryCompiler · Paquetes &lt; 6 KB</span>
+              <h2 class="panel-title">Guionista de Aventuras y Cómics Vivos</h2>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" onclick="compileStoryPackage()">Compilar .galdr.json</button>
+              <button type="button" class="btn btn-onair" onclick="dumpCompiledStoryToOnAir()">Volcar Programa a ON AIR</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-group">
+              <label class="field-label" for="story-title">Título de la Producción</label>
+              <input type="text" class="input-control" id="story-title" value="La Travesía del Norte">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="story-category">Formato de Emisión</label>
+              <select class="select-control" id="story-category">
+                <option value="saga">Saga en Biopíxeles (Cine 3D)</option>
+                <option value="comic_vivo">Crónicas Ilustradas (Cómic Vivo)</option>
+                <option value="slang_and_sagas">Slang &amp; Sagas (Cintillo Triple)</option>
+                <option value="escuela_runas">Escuela de Runas y Raíces</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="story-agent">Presentador / Narrador Asignado</label>
+              <select class="select-control" id="story-agent"></select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="story-text">Guion o Cuento en Español (Detección Automática de Runa y Escenas)</label>
+            <textarea class="textarea-control" id="story-text">En los días antiguos, cuando el mar aún guardaba los secretos de los primeros reyes, un barco de roble cruzó la tormenta del norte. El héroe empuñó su lanza bajo el sol invernal y juró proteger su reino. Así nació la leyenda que los escaldos cantan junto al fuego del salón.</textarea>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" onclick="loadStoryPreset('norte')">Preset: Travesía del Norte</button>
+            <button type="button" class="btn btn-sm" onclick="loadStoryPreset('beowulf')">Preset: Beowulf I</button>
+            <button type="button" class="btn btn-sm" onclick="loadStoryPreset('thor')">Preset: Cómic Thor y Útgarða-Loki</button>
+            <button type="button" class="btn btn-sm" onclick="exportGaldrJson()">Descargar .galdr.json</button>
+          </div>
+          <div class="inline-feedback" id="story-feedback" role="status">Listo para compilar guion determinista con escenas, música y subtítulos triples.</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="data-label">Storyboard Procedural (4 Viñetas) &amp; Receta JSON</span>
+              <h2 class="panel-title">Cómics Vivos y Paquete Compilado</h2>
+            </div>
+            <span class="status-chip" id="story-rune-badge">Runa ᛚ Lagu</span>
+          </div>
+
+          <div class="comic-grid" id="comic-storyboard"></div>
+
+          <div class="field-group">
+            <span class="field-label">Inspección del Paquete .galdr.json (Listo para Bóveda CRISTAL TV)</span>
+            <pre class="code-readout" id="galdr-json-preview"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="source-footer">
+      <span>Arquitectura determinista: 33 Runas Futhorc (p = 2..137) · Afinación 261.6256 Hz · Escala Justa · Lip-Sync FFT 3 Bandas · Buffer SoA Stride=7 (60 FPS).</span>
+      <span>Fuentes del proyecto: CRISTAL TV 3.0 MCR, GaldrStoryCompiler, ProceduralSkinMaterial, MorphogenesisTransition, OldEnglishFormantSynth y agents_crew.json.</span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    /* =========================================================================
+       DATOS FUNDAMENTALES DEL ECOSISTEMA GALDR TV / CRISTAL TV
+       ========================================================================= */
+    const BASE_HZ = 261.6256;
+    const JUST_SCALE = [1.0, 1.125, 1.2, 1.333, 1.5, 1.6, 1.8];
+
+    const RUNES_33 = [
+      { idx: 0, glyph: `ᚠ`, name: `Fehu`, phoneme: `/f/`, prime: 2, f1: 320, f2: 1200, f3: 2400, fric: true, noise: 3800, keywords: [`oro`, `riqueza`, `fuego`, `tesoro`], color: `#e8b954`, sdf: `runa_gar` },
+      { idx: 1, glyph: `ᚢ`, name: `Uruz`, phoneme: `/u/`, prime: 3, f1: 300, f2: 870, f3: 2240, fric: false, noise: 0, keywords: [`fuerza`, `toro`, `salud`, `vigor`], color: `#f08c70`, sdf: `drakkar` },
+      { idx: 2, glyph: `ᚦ`, name: `Thorn`, phoneme: `/θ/`, prime: 5, f1: 350, f2: 1400, f3: 2500, fric: true, noise: 4800, keywords: [`espina`, `gigante`, `defensa`, `thor`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 3, glyph: `ᚩ`, name: `Os`, phoneme: `/o/`, prime: 7, f1: 500, f2: 700, f3: 2400, fric: false, noise: 0, keywords: [`palabra`, `canto`, `sabiduria`, `cielo`, `secreto`], color: `#63c7d6`, sdf: `runa_os` },
+      { idx: 4, glyph: `ᚱ`, name: `Rad`, phoneme: `/r/`, prime: 11, f1: 420, f2: 1300, f3: 1650, fric: false, noise: 0, keywords: [`viaje`, `camino`, `rueda`, `caballo`], color: `#e8b954`, sdf: `drakkar` },
+      { idx: 5, glyph: `ᚳ`, name: `Cen`, phoneme: `/k/`, prime: 13, f1: 320, f2: 1500, f3: 2400, fric: false, noise: 0, keywords: [`antorcha`, `fuego`, `llama`, `salon`, `luz`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 6, glyph: `ᚷ`, name: `Gyfu`, phoneme: `/g/`, prime: 17, f1: 300, f2: 1600, f3: 2300, fric: false, noise: 0, keywords: [`regalo`, `don`, `alianza`, `pacto`], color: `#87d69b`, sdf: `runa_os` },
+      { idx: 7, glyph: `ᚹ`, name: `Wynn`, phoneme: `/w/`, prime: 19, f1: 310, f2: 750, f3: 2200, fric: false, noise: 0, keywords: [`alegria`, `fiesta`, `gloria`, `celebracion`], color: `#e8b954`, sdf: `runa_os` },
+      { idx: 8, glyph: `ᚻ`, name: `Haegl`, phoneme: `/h/`, prime: 23, f1: 500, f2: 1500, f3: 2500, fric: true, noise: 2200, keywords: [`granizo`, `tormenta`, `hielo`, `invierno`], color: `#63c7d6`, sdf: `drakkar` },
+      { idx: 9, glyph: `ᚾ`, name: `Nyd`, phoneme: `/n/`, prime: 29, f1: 290, f2: 1350, f3: 2450, fric: false, noise: 0, keywords: [`necesidad`, `dificultad`, `prueba`, `hambre`], color: `#f08c70`, sdf: `yggdrasil` },
+      { idx: 10, glyph: `ᛁ`, name: `Is`, phoneme: `/i/`, prime: 31, f1: 280, f2: 2250, f3: 2900, fric: false, noise: 0, keywords: [`hielo`, `quietud`, `cristal`, `espejo`], color: `#63c7d6`, sdf: `runa_os` },
+      { idx: 11, glyph: `ᛄ`, name: `Ger`, phoneme: `/j/`, prime: 37, f1: 310, f2: 2100, f3: 2700, fric: false, noise: 0, keywords: [`cosecha`, `ciclo`, `tiempo`, `anio`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 12, glyph: `ᛇ`, name: `Eoh`, phoneme: `/ç/`, prime: 41, f1: 420, f2: 1850, f3: 2550, fric: true, noise: 3200, keywords: [`resistencia`, `tejo`, `eje`, `bosque`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 13, glyph: `ᛈ`, name: `Peord`, phoneme: `/p/`, prime: 43, f1: 300, f2: 1150, f3: 2300, fric: false, noise: 0, keywords: [`destino`, `misterio`, `juego`, `suerte`], color: `#e8b954`, sdf: `runa_os` },
+      { idx: 14, glyph: `ᛉ`, name: `Eolhx`, phoneme: `/ks/`, prime: 47, f1: 340, f2: 1600, f3: 2600, fric: true, noise: 5200, keywords: [`proteccion`, `escudo`, `proteger`, `reino`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 15, glyph: `ᛋ`, name: `Sigel`, phoneme: `/s/`, prime: 53, f1: 300, f2: 1600, f3: 2600, fric: true, noise: 6200, keywords: [`sol`, `brillo`, `estrella`, `aurora`], color: `#e8b954`, sdf: `runa_os` },
+      { idx: 16, glyph: `ᛏ`, name: `Tir`, phoneme: `/t/`, prime: 59, f1: 310, f2: 1550, f3: 2500, fric: false, noise: 0, keywords: [`honor`, `justicia`, `espada`, `guerrero`, `batalla`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 17, glyph: `ᛒ`, name: `Beorc`, phoneme: `/b/`, prime: 61, f1: 290, f2: 1100, f3: 2250, fric: false, noise: 0, keywords: [`abedul`, `nacimiento`, `madre`, `tierra`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 18, glyph: `ᛖ`, name: `Eh`, phoneme: `/e/`, prime: 67, f1: 450, f2: 1900, f3: 2600, fric: false, noise: 0, keywords: [`corcel`, `velocidad`, `impulso`, `marcha`], color: `#63c7d6`, sdf: `drakkar` },
+      { idx: 19, glyph: `ᛗ`, name: `Man`, phoneme: `/m/`, prime: 71, f1: 280, f2: 900, f3: 2200, fric: false, noise: 0, keywords: [`humanidad`, `comunidad`, `rey`, `reyes`, `pueblo`], color: `#63c7d6`, sdf: `runa_os` },
+      { idx: 20, glyph: `ᛚ`, name: `Lagu`, phoneme: `/l/`, prime: 73, f1: 380, f2: 1050, f3: 2650, fric: false, noise: 0, keywords: [`mar`, `barco`, `oceano`, `rio`, `agua`, `ola`, `navegantes`, `drakkar`], color: `#63c7d6`, sdf: `drakkar` },
+      { idx: 21, glyph: `ᛝ`, name: `Ing`, phoneme: `/ŋ/`, prime: 79, f1: 320, f2: 1100, f3: 2200, fric: false, noise: 0, keywords: [`semilla`, `heroe`, `dinastia`, `origen`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 22, glyph: `ᛟ`, name: `Ethel`, phoneme: `/ø/`, prime: 83, f1: 430, f2: 1550, f3: 2350, fric: false, noise: 0, keywords: [`hogar`, `patria`, `herencia`, `legado`], color: `#e8b954`, sdf: `yggdrasil` },
+      { idx: 23, glyph: `ᛞ`, name: `Daeg`, phoneme: `/d/`, prime: 89, f1: 310, f2: 1500, f3: 2450, fric: false, noise: 0, keywords: [`dia`, `amanecer`, `despertar`, `claridad`], color: `#e8b954`, sdf: `runa_os` },
+      { idx: 24, glyph: `ᚪ`, name: `Ac`, phoneme: `/ɑ/`, prime: 97, f1: 710, f2: 1100, f3: 2540, fric: false, noise: 0, keywords: [`roble`, `madera`, `navio`, `firmeza`], color: `#87d69b`, sdf: `yggdrasil` },
+      { idx: 25, glyph: `ᚫ`, name: `Aesc`, phoneme: `/æ/`, prime: 101, f1: 660, f2: 1720, f3: 2410, fric: false, noise: 0, keywords: [`fresno`, `lanza`, `bosque`, `ceniza`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 26, glyph: `ᚣ`, name: `Yr`, phoneme: `/y/`, prime: 103, f1: 320, f2: 1650, f3: 2250, fric: false, noise: 0, keywords: [`arco`, `flecha`, `punteria`, `caza`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 27, glyph: `ᛡ`, name: `Ior`, phoneme: `/io/`, prime: 107, f1: 350, f2: 1800, f3: 2500, fric: false, noise: 0, keywords: [`serpiente`, `fiordo`, `corriente`, `fafnir`], color: `#63c7d6`, sdf: `drakkar` },
+      { idx: 28, glyph: `ᛠ`, name: `Ear`, phoneme: `/ea/`, prime: 109, f1: 540, f2: 1350, f3: 2400, fric: false, noise: 0, keywords: [`tierra`, `polvo`, `retorno`, `tumba`], color: `#f08c70`, sdf: `yggdrasil` },
+      { idx: 29, glyph: `ᛢ`, name: `Cweorth`, phoneme: `/kw/`, prime: 113, f1: 340, f2: 920, f3: 2300, fric: true, noise: 2900, keywords: [`hoguera`, `ceniza`, `ritual`, `brasa`], color: `#f08c70`, sdf: `runa_gar` },
+      { idx: 30, glyph: `ᛣ`, name: `Calc`, phoneme: `/kʰ/`, prime: 127, f1: 320, f2: 1450, f3: 2450, fric: false, noise: 0, keywords: [`caliz`, `copa`, `hidromiel`, `piedra`], color: `#63c7d6`, sdf: `runa_os` },
+      { idx: 31, glyph: `ᛤ`, name: `Cealc`, phoneme: `/kj/`, prime: 131, f1: 310, f2: 1750, f3: 2550, fric: false, noise: 0, keywords: [`tiza`, `blanco`, `acantilado`, `norte`], color: `#edf3f5`, sdf: `runa_os` },
+      { idx: 32, glyph: `ᚸ`, name: `Gar`, phoneme: `/gˠ/`, prime: 137, f1: 330, f2: 1250, f3: 2300, fric: false, noise: 0, keywords: [`lanza`, `jurar`, `dios`, `norte`, `leyenda`, `escaldo`], color: `#63c7d6`, sdf: `runa_gar` }
+    ];
+
+    const AGENTS_CREW = [
+      { id: `arthur_architect`, name: `Arthur Pendelton`, alias: `The Architect`, role: `Director MCR y Parrilla 24h`, hz: 96, skinHex: `#e2b49a`, fresnelHex: `#63c7d6`, morph: 0.0, curl: 0.4, sdf: `runa_os`, idiom: `Right on the money` },
+      { id: `maya_vance`, name: `Maya Vance`, alias: `Storyteller`, role: `Presentadora Principal y Cronista`, hz: 195, skinHex: `#d8a48f`, fresnelHex: `#e8b954`, morph: 0.15, curl: 1.1, sdf: `runa_gar`, idiom: `Game changer` },
+      { id: `leo_sparky`, name: `Leo Mercer`, alias: `Sparky`, role: `Camarógrafo Jefe y Operador Biopíxeles`, hz: 135, skinHex: `#dfb195`, fresnelHex: `#63c7d6`, morph: 0.45, curl: 1.6, sdf: `drakkar`, idiom: `Nailed it` },
+      { id: `freya_lindholm`, name: `Freya Lindholm`, alias: `Valkyrie Voice`, role: `Vocalista The Iron Skald y Kulning`, hz: 225, skinHex: `#f1cbb5`, fresnelHex: `#f08c70`, morph: 0.25, curl: 1.4, sdf: `yggdrasil`, idiom: `Uff da` },
+      { id: `cole_riff`, name: `Cole Callahan`, alias: `Riff`, role: `Guitarrista y Tagelharpa`, hz: 112, skinHex: `#d49e83`, fresnelHex: `#f08c70`, morph: 0.10, curl: 1.2, sdf: `runa_gar`, idiom: `Turn it up to eleven` },
+      { id: `bjorn_hammer`, name: `Bjorn O'Connor`, alias: `Hammer`, role: `Percusionista de Marco y BPM`, hz: 88, skinHex: `#c9967a`, fresnelHex: `#e8b954`, morph: 0.05, curl: 0.8, sdf: `drakkar`, idiom: `Hit the nail on the head` },
+      { id: `chloe_sterling`, name: `Chloe Sterling`, alias: `LiveWire`, role: `Reportera de Comunidad y WebRTC`, hz: 210, skinHex: `#b87d65`, fresnelHex: `#63c7d6`, morph: 0.0, curl: 0.6, sdf: `runa_os`, idiom: `In a nutshell` },
+      { id: `julian_croft`, name: `Dr. Julian Croft`, alias: `The Oxfordian`, role: `Filólogo e Historiador Futhorc`, hz: 105, skinHex: `#e6bfa8`, fresnelHex: `#63c7d6`, morph: 0.0, curl: 0.5, sdf: `runa_os`, idiom: `Bob's your uncle` },
+      { id: `nora_vega`, name: `Nora Vega`, alias: `Cosmos Bridge`, role: `Ciencia Abierta NOAA/NASA y Traducción`, hz: 185, skinHex: `#c68b6e`, fresnelHex: `#87d69b`, morph: 0.10, curl: 0.9, sdf: `yggdrasil`, idiom: `Over the moon` }
+    ];
+
+    const SKIN_MAP = {
+      warm_nordic: `#e2b49a`,
+      amber_bronze: `#c9967a`,
+      olive_sage: `#c68b6e`,
+      ivory_pale: `#f1cbb5`,
+      deep_ochre: `#b87d65`
+    };
+    const FRESNEL_MAP = {
+      cyan_galdr: `#63c7d6`,
+      amber_rune: `#e8b954`,
+      sage_cosmos: `#87d69b`,
+      coral_skald: `#f08c70`
+    };
+
+    const INITIAL_BEOWULF_PKG = {
+      version: `1.1`,
+      id: `galdr-saga-001`,
+      metadata: {
+        titulo: `El Llamado de los Daneses (Beowulf I)`,
+        categoria: `saga`,
+        duracionSegundos: 18,
+        runaPrincipal: { orden: 33, nombre: `Gar`, simbolo: `ᚸ` },
+        agentesParticipantes: [`arthur_architect`, `maya_vance`]
+      },
+      audioScore: {
+        tempoBPM: 76,
+        escalaRacional: JUST_SCALE,
+        frecuenciaBaseHz: 98,
+        eventosMusicales: [
+          { tiempoInicio: 0.0, duracion: 3.8, instrumento: `lur`, gradoEscala: 0, intensidad: 0.85 },
+          { tiempoInicio: 1.4, duracion: 0.5, instrumento: `tambor`, gradoEscala: 0, intensidad: 0.90 },
+          { tiempoInicio: 3.0, duracion: 5.5, instrumento: `tagelharpa`, gradoEscala: 4, intensidad: 0.65 },
+          { tiempoInicio: 8.6, duracion: 6.0, instrumento: `tagelharpa`, gradoEscala: 2, intensidad: 0.72 },
+          { tiempoInicio: 14.0, duracion: 3.6, instrumento: `lur`, gradoEscala: 0, intensidad: 0.90 }
+        ]
+      },
+      libreto: [
+        {
+          tiempoInicio: 3.2,
+          agenteId: `maya_vance`,
+          capa1_InglesAntiguo: `ᚸ Gar — Hwæt we gardena in geardagum`,
+          capa2_InglesModerno: `“Lo! We of the Spear-Danes in days of yore…”`,
+          capa3_EspanolCultural: `¡Escuchad! Nosotros, de los daneses de la lanza en días de antaño…`,
+          tonoBaseHz: 195
+        },
+        {
+          tiempoInicio: 9.0,
+          agenteId: `arthur_architect`,
+          capa1_InglesAntiguo: `ᚸ Gar — þeodcyninga þrym gefrunon`,
+          capa2_InglesModerno: `“…have heard of the glory of the folk-kings.”`,
+          capa3_EspanolCultural: `…hemos oído hablar de la gloria de los reyes del pueblo.`,
+          tonoBaseHz: 96
+        }
+      ],
+      escenasVisuales: [
+        { tiempoInicio: 0.0, estadoMorfogenesis: 1.0, turbulenciaCurl: 1.8, anguloCamara: `panoramica_runica`, siluetaSDF: `runa_gar`, fresnelHex: `#63c7d6`, skinHex: `#e2b49a` },
+        { tiempoInicio: 2.6, estadoMorfogenesis: 0.0, turbulenciaCurl: 0.35, anguloCamara: `primer_plano`, siluetaSDF: `runa_gar`, fresnelHex: `#e8b954`, skinHex: `#d8a48f` },
+        { tiempoInicio: 8.8, estadoMorfogenesis: 0.25, turbulenciaCurl: 0.9, anguloCamara: `plano_medio`, siluetaSDF: `runa_os`, fresnelHex: `#63c7d6`, skinHex: `#e2b49a` },
+        { tiempoInicio: 13.8, estadoMorfogenesis: 1.0, turbulenciaCurl: 2.1, anguloCamara: `panoramica_runica`, siluetaSDF: `drakkar`, fresnelHex: `#63c7d6`, skinHex: `#e2b49a` }
+      ],
+      comicPanels: []
+    };
+
+    const SCHEDULE_SLOTS_DEFAULT = [
+      { slot: `06:00–09:00`, title: `Morning Runes & Solar Watch`, agent: `Arthur + Nora`, category: `escuela_runas`, pkg: null },
+      { slot: `09:00–12:00`, title: `The Old English Workshop`, agent: `Dr. Julian + Maya`, category: `slang_and_sagas`, pkg: null },
+      { slot: `12:00–15:00`, title: `Live Rehearsal: The Iron Skald`, agent: `Freya, Cole & Bjorn`, category: `rock_nordico`, pkg: null },
+      { slot: `15:00–18:00`, title: `Agora: Audience & Stories`, agent: `Chloe + Maya`, category: `comic_vivo`, pkg: null },
+      { slot: `18:00–21:00`, title: `Prime Time Sagas · Beowulf I`, agent: `Todo el Elenco`, category: `saga`, pkg: INITIAL_BEOWULF_PKG }
+    ];
+
+    /* =========================================================================
+       ESTADO GLOBAL DE LA APLICACIÓN (Persistente con notebookAppApi)
+       ========================================================================= */
+    let appState = {
+      activeModule: 1,
+      monitorBus: `PGM`,
+      avatar: {
+        agentId: `maya_vance`,
+        skinKey: `warm_nordic`,
+        skinHex: `#d8a48f`,
+        fresnelKey: `amber_rune`,
+        fresnelHex: `#e8b954`,
+        morph: 0.15,
+        curl: 1.1,
+        pitchHz: 195,
+        sdf: `runa_gar`
+      },
+      music: {
+        instrument: `tagelharpa`,
+        tuning: `edo33`,
+        bpm: 84,
+        lyric: `fuego tormenta lanza canto del norte`,
+        selectedRuneIdx: 32
+      },
+      story: {
+        title: `La Travesía del Norte`,
+        category: `saga`,
+        agentId: `maya_vance`,
+        text: `En los días antiguos, cuando el mar aún guardaba los secretos de los primeros reyes, un barco de roble cruzó la tormenta del norte. El héroe empuñó su lanza bajo el sol invernal y juró proteger su reino. Así nació la leyenda que los escaldos cantan junto al fuego del salón.`
+      },
+      activeSlotIdx: 4,
+      schedule: JSON.parse(JSON.stringify(SCHEDULE_SLOTS_DEFAULT)),
+      compiledPkg: null,
+      pgmPkg: JSON.parse(JSON.stringify(INITIAL_BEOWULF_PKG)),
+      pvwPkg: JSON.parse(JSON.stringify(INITIAL_BEOWULF_PKG))
+    };
+
+    /* =========================================================================
+       MOTOR WEB AUDIO: FORMANTES + TAGELHARPA + VOCODER + LUR + TAMBOR + FFT
+       ========================================================================= */
+    let audioCtx = null;
+    let masterGain = null;
+    let musicBusGain = null;
+    let voiceBusGain = null;
+    let analyserNode = null;
+    let fftBins = null;
+
+    let lipSyncState = {
+      jawOpen: 0,
+      mouthFunnel: 0,
+      mouthStretch: 0,
+      voiceEnergy: 0,
+      duckingAmount: 0
+    };
+
+    function ensureAudioEngine() {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtor();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+
+        musicBusGain = audioCtx.createGain();
+        musicBusGain.gain.value = 0.72;
+
+        voiceBusGain = audioCtx.createGain();
+        voiceBusGain.gain.value = 0.95;
+
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 512;
+        analyserNode.smoothingTimeConstant = 0.72;
+        fftBins = new Uint8Array(analyserNode.frequencyBinCount);
+
+        musicBusGain.connect(masterGain);
+        voiceBusGain.connect(analyserNode);
+        musicBusGain.connect(analyserNode);
+        analyserNode.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === `suspended`) {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function setAutoDucking(active) {
+      if (!audioCtx || !musicBusGain) return;
+      const now = audioCtx.currentTime;
+      if (active) {
+        musicBusGain.gain.setTargetAtTime(0.32, now, 0.08);
+        lipSyncState.duckingAmount = 55;
+      } else {
+        musicBusGain.gain.setTargetAtTime(0.72, now, 0.25);
+        lipSyncState.duckingAmount = 0;
+      }
+    }
+
+    function computeRuneHz(rune, tuningMode) {
+      if (tuningMode === `primes33`) {
+        let oct = 1;
+        while (oct * 2 <= rune.prime) oct *= 2;
+        return BASE_HZ * (rune.prime / oct);
+      }
+      return BASE_HZ * Math.pow(2, rune.idx / 33);
+    }
+
+    const PHONEME_FORMANTS = {
+      a: { f1: 730, f2: 1090, f3: 2440, dur: 0.11 },
+      e: { f1: 530, f2: 1840, f3: 2480, dur: 0.10 },
+      i: { f1: 270, f2: 2290, f3: 3010, dur: 0.10 },
+      o: { f1: 570, f2: 840, f3: 2410, dur: 0.11 },
+      u: { f1: 300, f2: 870, f3: 2240, dur: 0.11 },
+      æ: { f1: 660, f2: 1720, f3: 2410, dur: 0.11 },
+      y: { f1: 320, f2: 1650, f3: 2250, dur: 0.10 },
+      s: { f1: 300, f2: 1600, f3: 2600, dur: 0.10, fric: true, noise: 6000 },
+      f: { f1: 320, f2: 1200, f3: 2400, dur: 0.09, fric: true, noise: 3800 },
+      þ: { f1: 350, f2: 1400, f3: 2500, dur: 0.10, fric: true, noise: 4800 },
+      ð: { f1: 350, f2: 1400, f3: 2500, dur: 0.09, fric: true, noise: 4500 },
+      h: { f1: 500, f2: 1500, f3: 2500, dur: 0.08, fric: true, noise: 2200 },
+      r: { f1: 420, f2: 1300, f3: 1650, dur: 0.08 },
+      l: { f1: 380, f2: 1050, f3: 2650, dur: 0.08 },
+      m: { f1: 280, f2: 900, f3: 2200, dur: 0.08 },
+      n: { f1: 290, f2: 1350, f3: 2450, dur: 0.08 },
+      ' ': { f1: 400, f2: 1200, f3: 2400, dur: 0.12, pause: true }
+    };
+
+    let activeSpeechTimers = [];
+    function clearSpeechTimers() {
+      activeSpeechTimers.forEach(t => clearTimeout(t));
+      activeSpeechTimers = [];
+    }
+
+    function speakFormantText(text, baseHz) {
+      const ctx = ensureAudioEngine();
+      clearSpeechTimers();
+      const norm = text.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+      const now = ctx.currentTime;
+      let offset = 0;
+
+      const glottal = ctx.createOscillator();
+      glottal.type = `sawtooth`;
+      glottal.frequency.setValueAtTime(baseHz || 140, now);
+
+      const vibrato = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      vibrato.frequency.value = 5.4;
+      vibGain.gain.value = 3.2;
+      vibrato.connect(vibGain);
+      vibGain.connect(glottal.frequency);
+
+      const f1 = ctx.createBiquadFilter(); f1.type = `bandpass`; f1.Q.value = 6;
+      const f2 = ctx.createBiquadFilter(); f2.type = `bandpass`; f2.Q.value = 8;
+      const f3 = ctx.createBiquadFilter(); f3.type = `bandpass`; f3.Q.value = 10;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+
+      glottal.connect(f1); glottal.connect(f2); glottal.connect(f3);
+      f1.connect(env); f2.connect(env); f3.connect(env);
+      env.connect(voiceBusGain);
+
+      // Noise source for fricatives
+      const bufSize = Math.floor(ctx.sampleRate * 0.5);
+      const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const out = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) out[i] = Math.random() * 2 - 1;
+
+      setAutoDucking(true);
+
+      for (let i = 0; i < norm.length; i++) {
+        const ch = norm[i];
+        const p = PHONEME_FORMANTS[ch] || { f1: 420, f2: 1400, f3: 2450, dur: 0.075 };
+        const t = now + offset;
+
+        if (p.pause) {
+          env.gain.setTargetAtTime(0.0001, t, 0.02);
+        } else {
+          const pitchContour = (baseHz || 140) * (1 + 0.06 * Math.sin(i * 0.45));
+          glottal.frequency.setTargetAtTime(pitchContour, t, 0.02);
+          f1.frequency.setTargetAtTime(p.f1, t, 0.02);
+          f2.frequency.setTargetAtTime(p.f2, t, 0.02);
+          f3.frequency.setTargetAtTime(p.f3, t, 0.02);
+          env.gain.setTargetAtTime(p.fric ? 0.14 : 0.42, t, 0.015);
+
+          if (p.fric) {
+            const ns = ctx.createBufferSource();
+            ns.buffer = noiseBuf;
+            const nf = ctx.createBiquadFilter();
+            nf.type = `bandpass`;
+            nf.frequency.value = p.noise || 4500;
+            nf.Q.value = 2.5;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.001, t);
+            ng.gain.linearRampToValueAtTime(0.18, t + 0.02);
+            ng.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
+            ns.connect(nf); nf.connect(ng); ng.connect(voiceBusGain);
+            ns.start(t); ns.stop(t + p.dur + 0.02);
+          }
+        }
+        offset += p.dur;
+      }
+
+      env.gain.setTargetAtTime(0.0001, now + offset, 0.04);
+      glottal.start(now);
+      vibrato.start(now);
+      glottal.stop(now + offset + 0.15);
+      vibrato.stop(now + offset + 0.15);
+
+      const endTimer = setTimeout(() => {
+        setAutoDucking(false);
+      }, Math.ceil((offset + 0.18) * 1000));
+      activeSpeechTimers.push(endTimer);
+      return offset;
+    }
+
+    function triggerInstrumentNote(instrument, freqHz, duration, intensity, runeObj) {
+      const ctx = ensureAudioEngine();
+      const now = ctx.currentTime;
+      const amp = Math.max(0.05, Math.min(1.0, intensity || 0.7));
+
+      if (instrument === `tambor`) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = `sine`;
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.75 * amp, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+        osc.connect(gain); gain.connect(musicBusGain);
+        osc.start(now); osc.stop(now + 0.42);
+        return;
+      }
+
+      if (instrument === `vocoder` && runeObj) {
+        const osc = ctx.createOscillator();
+        osc.type = `sawtooth`;
+        osc.frequency.setValueAtTime(freqHz, now);
+
+        const f1 = ctx.createBiquadFilter(); f1.type = `bandpass`; f1.frequency.value = runeObj.f1; f1.Q.value = 7;
+        const f2 = ctx.createBiquadFilter(); f2.type = `bandpass`; f2.frequency.value = runeObj.f2; f2.Q.value = 9;
+        const f3 = ctx.createBiquadFilter(); f3.type = `bandpass`; f3.frequency.value = runeObj.f3; f3.Q.value = 11;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.45 * amp, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(f1); osc.connect(f2); osc.connect(f3);
+        f1.connect(gain); f2.connect(gain); f3.connect(gain);
+        gain.connect(voiceBusGain);
+        osc.start(now); osc.stop(now + duration + 0.04);
+        return;
+      }
+
+      // Tagelharpa (bowed Nordic string) or Lur (deep brass)
+      const osc = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      if (instrument === `lur`) {
+        osc.type = `sawtooth`;
+        sub.type = `triangle`;
+        osc.frequency.setValueAtTime(freqHz * 0.5, now);
+        sub.frequency.setValueAtTime(freqHz * 0.25, now);
+        filter.type = `lowpass`;
+        filter.frequency.setValueAtTime(340, now);
+        filter.frequency.linearRampToValueAtTime(680, now + duration * 0.35);
+      } else {
+        // Tagelharpa with bowed harmonic drone
+        osc.type = `sawtooth`;
+        sub.type = `sawtooth`;
+        osc.frequency.setValueAtTime(freqHz, now);
+        sub.frequency.setValueAtTime(freqHz * 1.5, now); // fifth drone
+        filter.type = `bandpass`;
+        filter.frequency.setValueAtTime(freqHz * 2.4, now);
+        filter.Q.value = 2.2;
+      }
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.32 * amp, now + 0.06);
+      gain.gain.setTargetAtTime(0.20 * amp, now + duration * 0.4, 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(filter);
+      sub.connect(filter);
+      filter.connect(gain);
+      gain.connect(musicBusGain);
+
+      osc.start(now); sub.start(now);
+      osc.stop(now + duration + 0.05);
+      sub.stop(now + duration + 0.05);
+    }
+
+    function updateLipSyncFromFFT() {
+      if (!analyserNode || !fftBins || !audioCtx) {
+        lipSyncState.jawOpen *= 0.85;
+        lipSyncState.mouthFunnel *= 0.85;
+        lipSyncState.mouthStretch *= 0.85;
+        lipSyncState.voiceEnergy *= 0.85;
+        return;
+      }
+      analyserNode.getByteFrequencyData(fftBins);
+      const binHz = audioCtx.sampleRate / analyserNode.fftSize;
+
+      let lowSum = 0, lowCount = 0;
+      let midSum = 0, midCount = 0;
+      let highSum = 0, highCount = 0;
+
+      for (let i = 0; i < fftBins.length; i++) {
+        const f = i * binHz;
+        const v = fftBins[i] / 255;
+        if (f >= 100 && f < 400) { lowSum += v; lowCount++; }
+        else if (f >= 400 && f < 2000) { midSum += v; midCount++; }
+        else if (f >= 4000 && f <= 8000) { highSum += v; highCount++; }
+      }
+
+      const rawJaw = lowCount ? (lowSum / lowCount) * 1.65 : 0;
+      const rawFunnel = midCount ? (midSum / midCount) * 1.55 : 0;
+      const rawStretch = highCount ? (highSum / highCount) * 1.9 : 0;
+
+      // Ballistic exponential smoothing
+      const attack = 0.45;
+      const release = 0.18;
+      lipSyncState.jawOpen += (Math.min(1, rawJaw) - lipSyncState.jawOpen) * (rawJaw > lipSyncState.jawOpen ? attack : release);
+      lipSyncState.mouthFunnel += (Math.min(1, rawFunnel) - lipSyncState.mouthFunnel) * (rawFunnel > lipSyncState.mouthFunnel ? attack : release);
+      lipSyncState.mouthStretch += (Math.min(1, rawStretch) - lipSyncState.mouthStretch) * (rawStretch > lipSyncState.mouthStretch ? attack : release);
+      lipSyncState.voiceEnergy = Math.min(1, (lipSyncState.jawOpen * 0.5 + lipSyncState.mouthFunnel * 0.35 + lipSyncState.mouthStretch * 0.25));
+
+      const barJaw = document.getElementById(`bar-jaw`);
+      const barFunnel = document.getElementById(`bar-funnel`);
+      const barStretch = document.getElementById(`bar-stretch`);
+      const valJaw = document.getElementById(`val-jaw`);
+      const valFunnel = document.getElementById(`val-funnel`);
+      const valStretch = document.getElementById(`val-stretch`);
+
+      if (barJaw) barJaw.style.width = `${Math.round(lipSyncState.jawOpen * 100)}%`;
+      if (barFunnel) barFunnel.style.width = `${Math.round(lipSyncState.mouthFunnel * 100)}%`;
+      if (barStretch) barStretch.style.width = `${Math.round(lipSyncState.mouthStretch * 100)}%`;
+      if (valJaw) valJaw.textContent = `${Math.round(lipSyncState.jawOpen * 100)}%`;
+      if (valFunnel) valFunnel.textContent = `${Math.round(lipSyncState.mouthFunnel * 100)}%`;
+      if (valStretch) valStretch.textContent = `${Math.round(lipSyncState.mouthStretch * 100)}%`;
+
+      const duckEl = document.getElementById(`tel-ducking`);
+      if (duckEl) duckEl.textContent = `${lipSyncState.duckingAmount}%`;
+    }
+
+    /* =========================================================================
+       MOTOR 3D THREE.JS: AVATAR SSS + LIP-SYNC + MORFOGÉNESIS BIOPÍXELES (GPU)
+       ========================================================================= */
+    let scene, camera, renderer, avatarGroup, headMesh, jawGroup, leftEye, rightEye;
+    let skinMaterial, biopixelPoints, biopixelMaterial;
+    let morphTargetProgress = 0.15;
+    let morphCurrentProgress = 0.15;
+    let activeSdfShape = `runa_gar`;
+    let activeCameraMode = `primer_plano`;
+    let activeTurbulence = 1.1;
+    let activeFresnelColor = new THREE.Color(`#e8b954`);
+    let activeSkinColor = new THREE.Color(`#d8a48f`);
+    let dragOrbit = { active: false, lastX: 0, yaw: 0, pitch: 0.05 };
+    let renderLoopId = 0;
+
+    const BIOPIXEL_COUNT = 2500;
+    let sdfTargetCoords = null;
+
+    function computeSdfPoint(shape, i, total) {
+      const t = i / total;
+      const angle = t * Math.PI * 2 * 13;
+      if (shape === `drakkar`) {
+        // Viking ship hull + prow + mast
+        const u = (t * 2 - 1) * 1.45;
+        if (i % 5 === 0) {
+          // Mast & sail
+          const h = ((i / 5) % 100) / 100;
+          return [Math.sin(angle) * 0.45 * (1 - h * 0.3), -0.1 + h * 1.45, Math.cos(angle) * 0.12];
+        }
+        const curveY = 0.45 * u * u - 0.55;
+        const widthZ = 0.35 * (1 - Math.abs(u) / 1.6);
+        return [u, curveY + (Math.random() - 0.5) * 0.12, Math.sin(angle) * Math.max(0.04, widthZ)];
+      }
+      if (shape === `yggdrasil`) {
+        // World tree trunk + branching crown
+        if (t < 0.35) {
+          const y = -1.1 + (t / 0.35) * 1.3;
+          return [Math.cos(angle) * 0.18, y, Math.sin(angle) * 0.18];
+        }
+        const phi = Math.acos(1 - 2 * ((t - 0.35) / 0.65));
+        const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+        const r = 0.95 + Math.sin(theta * 3) * 0.15;
+        return [r * Math.sin(phi) * Math.cos(theta), 0.55 + r * Math.cos(phi) * 0.65, r * Math.sin(phi) * Math.sin(theta) * 0.6];
+      }
+      if (shape === `runa_os`) {
+        // Rune Os (ᚩ) vertical stave + two diagonal branches
+        if (t < 0.5) {
+          return [-0.25 + (Math.random() - 0.5) * 0.08, -1.1 + (t / 0.5) * 2.2, (Math.random() - 0.5) * 0.08];
+        }
+        const branch = t < 0.75 ? (t - 0.5) / 0.25 : (t - 0.75) / 0.25;
+        const yOff = t < 0.75 ? 0.85 : 0.35;
+        return [-0.25 + branch * 0.95, yOff - branch * 0.55, (Math.random() - 0.5) * 0.1];
+      }
+      // Default: Runa Gar (ᚸ) diamond + vertical spear axis
+      if (t < 0.4) {
+        return [(Math.random() - 0.5) * 0.08, -1.2 + (t / 0.4) * 2.4, (Math.random() - 0.5) * 0.08];
+      }
+      const p = (t - 0.4) / 0.6;
+      const a = p * Math.PI * 2;
+      const rad = 0.85;
+      return [Math.cos(a) * rad * 0.65, Math.sin(a) * rad, Math.sin(a * 2) * 0.18];
+    }
+
+    function initThreeStage() {
+      const canvas = document.getElementById(`cinema-canvas`);
+      if (!canvas || typeof THREE === `undefined`) return;
+
+      const width = canvas.clientWidth || 640;
+      const height = canvas.clientHeight || 410;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
+      camera.position.set(0, 0.08, 4.1);
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+
+      // Studio lighting (Key, Fill, Fresnel Rim)
+      const ambient = new THREE.AmbientLight(0x94a8b0, 0.65);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xffeedd, 1.55);
+      keyLight.position.set(2.5, 2.2, 3.2);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x63c7d6, 1.35);
+      rimLight.position.set(-2.8, 1.4, -2.0);
+      scene.add(rimLight);
+
+      avatarGroup = new THREE.Group();
+      scene.add(avatarGroup);
+
+      // Procedural Subsurface Scattering (SSS) ShaderMaterial inspired by ProceduralSkinMaterial.ts
+      skinMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uSkinColor: { value: activeSkinColor.clone() },
+          uFresnelColor: { value: activeFresnelColor.clone() },
+          uMorphProgress: { value: morphCurrentProgress },
+          uVoiceEnergy: { value: 0 }
+        },
+        transparent: true,
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          varying vec3 vLocalPos;
+          uniform float uMorphProgress;
+          uniform float uTime;
+          void main() {
+            vLocalPos = position;
+            vec3 pos = position;
+            // Subtle organic breathing & erosion wave
+            float wave = sin(pos.y * 4.5 + uTime * 2.0) * 0.015 * uMorphProgress;
+            pos += normal * wave;
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            vViewPos = -mvPosition.xyz;
+            vNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uSkinColor;
+          uniform vec3 uFresnelColor;
+          uniform float uMorphProgress;
+          uniform float uVoiceEnergy;
+          uniform float uTime;
+          varying vec3 vNormal;
+          varying vec3 vViewPos;
+          varying vec3 vLocalPos;
+
+          float hash31(vec3 p) {
+            return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+          }
+
+          void main() {
+            // Dissolution threshold from bottom-up + noise
+            float h = clamp((vLocalPos.y + 1.15) * 0.48, 0.0, 1.0);
+            float n = hash31(floor(vLocalPos * 26.0));
+            float thresh = mix(h, n, 0.42);
+            if (uMorphProgress > 0.02 && thresh < uMorphProgress * 0.96) discard;
+
+            vec3 N = normalize(vNormal);
+            vec3 V = normalize(vViewPos);
+            vec3 L = normalize(vec3(0.7, 0.65, 0.85));
+
+            float diff = max(dot(N, L), 0.0);
+            // Subsurface scattering wrap lighting
+            float wrap = max(0.0, (dot(N, L) + 0.55) / 1.55);
+            vec3 sss = uSkinColor * (0.28 + 0.65 * diff + 0.25 * wrap);
+
+            // Micro-pore procedural normal relief
+            float pore = hash31(vLocalPos * 95.0) * 0.04;
+            sss -= vec3(pore);
+
+            // Fresnel rim boosted by voice energy
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+            vec3 rim = uFresnelColor * fresnel * (0.65 + uVoiceEnergy * 1.15);
+
+            // Glowing dissolution edge
+            float edgeDist = thresh - uMorphProgress * 0.96;
+            float edgeGlow = (uMorphProgress > 0.02) ? smoothstep(0.14, 0.0, edgeDist) : 0.0;
+            vec3 finalCol = sss + rim + (uFresnelColor * edgeGlow * 1.4);
+
+            gl_FragColor = vec4(finalCol, 1.0 - smoothstep(0.82, 1.0, uMorphProgress));
+          }
+        `
+      });
+
+      // Cranium & sculpted procedural face
+      const headGeo = new THREE.SphereGeometry(0.86, 48, 48);
+      headGeo.scale(0.84, 1.12, 0.94);
+      headMesh = new THREE.Mesh(headGeo, skinMaterial);
+      avatarGroup.add(headMesh);
+
+      // Brow ridge & Nose bridge
+      const noseGeo = new THREE.ConeGeometry(0.14, 0.42, 16);
+      const noseMesh = new THREE.Mesh(noseGeo, skinMaterial);
+      noseMesh.position.set(0, 0.02, 0.80);
+      noseMesh.rotation.x = Math.PI * 0.14;
+      avatarGroup.add(noseMesh);
+
+      // Eyes
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0c1214, roughness: 0.12, metalness: 0.2 });
+      const irisMat = new THREE.MeshBasicMaterial({ color: 0x63c7d6 });
+      const eyeGeo = new THREE.SphereGeometry(0.095, 20, 20);
+      const irisGeo = new THREE.SphereGeometry(0.048, 16, 16);
+
+      leftEye = new THREE.Group();
+      leftEye.position.set(-0.27, 0.18, 0.72);
+      leftEye.add(new THREE.Mesh(eyeGeo, eyeMat));
+      const lIris = new THREE.Mesh(irisGeo, irisMat);
+      lIris.position.z = 0.068;
+      leftEye.add(lIris);
+      avatarGroup.add(leftEye);
+
+      rightEye = new THREE.Group();
+      rightEye.position.set(0.27, 0.18, 0.72);
+      rightEye.add(new THREE.Mesh(eyeGeo, eyeMat));
+      const rIris = new THREE.Mesh(irisGeo, irisMat);
+      rIris.position.z = 0.068;
+      rightEye.add(rIris);
+      avatarGroup.add(rightEye);
+
+      // Articulated Jaw & Lips (driven by 3-band Lip-Sync: jawOpen, mouthFunnel, mouthStretch)
+      jawGroup = new THREE.Group();
+      jawGroup.position.set(0, -0.34, 0.42);
+      const jawGeo = new THREE.SphereGeometry(0.46, 32, 24);
+      jawGeo.scale(0.95, 0.68, 0.92);
+      const jawMesh = new THREE.Mesh(jawGeo, skinMaterial);
+      jawMesh.position.set(0, -0.14, 0.05);
+      jawGroup.add(jawMesh);
+
+      const lipGeo = new THREE.TorusGeometry(0.14, 0.036, 12, 28);
+      lipGeo.scale(1.25, 0.55, 0.8);
+      const lipMesh = new THREE.Mesh(lipGeo, skinMaterial);
+      lipMesh.position.set(0, 0.04, 0.38);
+      lipMesh.name = `mouthRing`;
+      jawGroup.add(lipMesh);
+      avatarGroup.add(jawGroup);
+
+      // Neck & Shoulders
+      const neckGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.65, 24);
+      const neckMesh = new THREE.Mesh(neckGeo, skinMaterial);
+      neckMesh.position.set(0, -0.95, -0.08);
+      avatarGroup.add(neckMesh);
+
+      // GPU Biopixel Cloud (MorphogenesisTransition)
+      const positions = new Float32Array(BIOPIXEL_COUNT * 3);
+      const targetSdf = new Float32Array(BIOPIXEL_COUNT * 3);
+      const seeds = new Float32Array(BIOPIXEL_COUNT);
+
+      const posAttr = headGeo.attributes.position;
+      const vCount = posAttr.count;
+
+      for (let i = 0; i < BIOPIXEL_COUNT; i++) {
+        const idx = Math.floor((i / BIOPIXEL_COUNT) * vCount) % vCount;
+        positions[i * 3] = posAttr.getX(idx) + (Math.random() - 0.5) * 0.05;
+        positions[i * 3 + 1] = posAttr.getY(idx) + (Math.random() - 0.5) * 0.05;
+        positions[i * 3 + 2] = posAttr.getZ(idx) + (Math.random() - 0.5) * 0.05;
+
+        const sdfP = computeSdfPoint(activeSdfShape, i, BIOPIXEL_COUNT);
+        targetSdf[i * 3] = sdfP[0];
+        targetSdf[i * 3 + 1] = sdfP[1];
+        targetSdf[i * 3 + 2] = sdfP[2];
+
+        seeds[i] = Math.random();
+      }
+      sdfTargetCoords = targetSdf;
+
+      const particleGeo = new THREE.BufferGeometry();
+      particleGeo.setAttribute(`position`, new THREE.BufferAttribute(positions, 3));
+      particleGeo.setAttribute(`aTargetSdf`, new THREE.BufferAttribute(targetSdf, 3));
+      particleGeo.setAttribute(`aRandomSeed`, new THREE.BufferAttribute(seeds, 1));
+
+      biopixelMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uMorphProgress: { value: morphCurrentProgress },
+          uVoiceEnergy: { value: 0 },
+          uTurbulence: { value: activeTurbulence },
+          uEdgeColor: { value: new THREE.Color(`#63c7d6`) },
+          uCoreColor: { value: activeFresnelColor.clone() }
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute vec3 aTargetSdf;
+          attribute float aRandomSeed;
+          uniform float uTime;
+          uniform float uMorphProgress;
+          uniform float uVoiceEnergy;
+          uniform float uTurbulence;
+          varying float vAlpha;
+          varying float vMix;
+
+          vec3 pseudoCurl(vec3 p) {
+            float x = sin(p.y * 2.2 + uTime * 1.4) + cos(p.z * 1.9 - uTime * 1.1);
+            float y = sin(p.z * 2.4 + uTime * 1.2) + cos(p.x * 1.8 + uTime * 1.5);
+            float z = sin(p.x * 1.7 - uTime * 1.3) + cos(p.y * 2.1 + uTime * 1.0);
+            return vec3(x, y, z) * 0.22;
+          }
+
+          void main() {
+            float heightFactor = clamp((position.y + 1.1) * 0.45, 0.0, 1.0);
+            float thresh = mix(heightFactor, aRandomSeed, 0.45);
+            float act = smoothstep(thresh - 0.18, thresh + 0.24, uMorphProgress);
+
+            vec3 curl = pseudoCurl(position * 2.3 + aRandomSeed * 4.0) * uTurbulence * sin(act * 3.14159);
+            vec3 pos = mix(position, aTargetSdf, pow(act, 1.2)) + curl;
+            pos *= (1.0 + uVoiceEnergy * 0.12);
+
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = (mix(2.0, 4.6, aRandomSeed) + uVoiceEnergy * 3.5) * (4.0 / max(1.0, -mv.z));
+            vAlpha = smoothstep(0.01, 0.14, uMorphProgress) * (0.55 + 0.45 * sin(uTime * 3.0 + aRandomSeed * 6.28));
+            vMix = act;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uEdgeColor;
+          uniform vec3 uCoreColor;
+          varying float vAlpha;
+          varying float vMix;
+          void main() {
+            vec2 uv = gl_PointCoord - vec2(0.5);
+            float d = length(uv);
+            if (d > 0.5) discard;
+            float glow = pow(1.0 - d * 2.0, 2.0);
+            vec3 col = mix(uEdgeColor, uCoreColor, vMix * 0.75);
+            gl_FragColor = vec4(col, glow * vAlpha);
+          }
+        `
+      });
+
+      biopixelPoints = new THREE.Points(particleGeo, biopixelMaterial);
+      avatarGroup.add(biopixelPoints);
+
+      // Orbit drag interactions on canvas
+      canvas.addEventListener(`pointerdown`, (e) => {
+        dragOrbit.active = true;
+        dragOrbit.lastX = e.clientX;
+      });
+      window.addEventListener(`pointerup`, () => { dragOrbit.active = false; });
+      window.addEventListener(`pointermove`, (e) => {
+        if (!dragOrbit.active) return;
+        const dx = e.clientX - dragOrbit.lastX;
+        dragOrbit.lastX = e.clientX;
+        dragOrbit.yaw = Math.max(-1.4, Math.min(1.4, dragOrbit.yaw + dx * 0.008));
+      });
+
+      const ro = new ResizeObserver(() => resizeCinemaCanvas());
+      ro.observe(canvas);
+
+      if (renderLoopId) cancelAnimationFrame(renderLoopId);
+      animateStage();
+    }
+
+    function resizeCinemaCanvas() {
+      const canvas = document.getElementById(`cinema-canvas`);
+      if (!canvas || !renderer || !camera) return;
+      const w = canvas.clientWidth || 640;
+      const h = canvas.clientHeight || 410;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function updateSdfGeometry(newShape) {
+      if (newShape === activeSdfShape || !biopixelPoints) return;
+      activeSdfShape = newShape;
+      const attr = biopixelPoints.geometry.getAttribute(`aTargetSdf`);
+      for (let i = 0; i < BIOPIXEL_COUNT; i++) {
+        const p = computeSdfPoint(newShape, i, BIOPIXEL_COUNT);
+        attr.setXYZ(i, p[0], p[1], p[2]);
+      }
+      attr.needsUpdate = true;
+    }
+
+    let lastClockTick = performance.now();
+    function animateStage() {
+      renderLoopId = requestAnimationFrame(animateStage);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastClockTick) / 1000);
+      lastClockTick = now;
+      const t = now * 0.001;
+
+      updateLipSyncFromFFT();
+      drawSpectrumCanvas();
+
+      // Smooth morphogenesis transition
+      morphCurrentProgress += (morphTargetProgress - morphCurrentProgress) * Math.min(1, dt * 4.5);
+
+      if (skinMaterial && biopixelMaterial && avatarGroup) {
+        skinMaterial.uniforms.uTime.value = t;
+        skinMaterial.uniforms.uMorphProgress.value = morphCurrentProgress;
+        skinMaterial.uniforms.uVoiceEnergy.value = lipSyncState.voiceEnergy;
+        skinMaterial.uniforms.uSkinColor.value.copy(activeSkinColor);
+        skinMaterial.uniforms.uFresnelColor.value.copy(activeFresnelColor);
+
+        biopixelMaterial.uniforms.uTime.value = t;
+        biopixelMaterial.uniforms.uMorphProgress.value = morphCurrentProgress;
+        biopixelMaterial.uniforms.uVoiceEnergy.value = lipSyncState.voiceEnergy;
+        biopixelMaterial.uniforms.uTurbulence.value = activeTurbulence;
+        biopixelMaterial.uniforms.uCoreColor.value.copy(activeFresnelColor);
+
+        // Organic idle neck micro-motion + user orbit
+        const idleYaw = Math.sin(t * 0.7) * 0.12 + dragOrbit.yaw;
+        const idlePitch = Math.sin(t * 1.1) * 0.04;
+        avatarGroup.rotation.y = idleYaw;
+        avatarGroup.rotation.x = idlePitch;
+        avatarGroup.position.y = Math.sin(t * 1.6) * 0.025;
+
+        // Asymmetric blink every ~4.5s
+        const blinkCycle = t % 4.5;
+        const blinkScale = blinkCycle > 4.35 ? 0.12 : 1.0;
+        if (leftEye && rightEye) {
+          leftEye.scale.y = blinkScale;
+          rightEye.scale.y = blinkScale;
+        }
+
+        // Apply 3-band Lip-Sync to Jaw & Mouth
+        if (jawGroup) {
+          jawGroup.position.y = -0.34 - lipSyncState.jawOpen * 0.14;
+          jawGroup.rotation.x = lipSyncState.jawOpen * 0.24;
+          const mouth = jawGroup.getObjectByName(`mouthRing`);
+          if (mouth) {
+            mouth.scale.set(
+              1.25 + lipSyncState.mouthStretch * 0.45 - lipSyncState.mouthFunnel * 0.35,
+              0.55 + lipSyncState.jawOpen * 0.95 + lipSyncState.mouthFunnel * 0.4,
+              0.8
+            );
+          }
+        }
+
+        // Camera angle interpolation
+        let targetZ = 4.0;
+        let targetY = 0.05;
+        if (activeCameraMode === `plano_medio`) { targetZ = 4.9; targetY = 0.0; }
+        if (activeCameraMode === `panoramica_runica`) { targetZ = 5.8; targetY = 0.15; }
+        camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 3.5);
+        camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 3.5);
+
+        const camHud = document.getElementById(`hud-cam-badge`);
+        if (camHud) {
+          camHud.textContent = `CÁMARA: ${activeCameraMode.toUpperCase()} · MORFOLOGÍA ${morphCurrentProgress.toFixed(2)}`;
+        }
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+
+      if (programPlayback.playing) {
+        tickProgramTimeline(dt);
+      }
+    }
+
+    /* =========================================================================
+       ESPECTRO FFT CANVAS (MÓDULO 2)
+       ========================================================================= */
+    function drawSpectrumCanvas() {
+      const canvas = document.getElementById(`spectrum-canvas`);
+      if (!canvas) return;
+      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+        canvas.width = canvas.clientWidth || 400;
+        canvas.height = canvas.clientHeight || 160;
+      }
+      const ctx = canvas.getContext(`2d`);
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Baseline grid
+      ctx.strokeStyle = `#213138`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.5);
+      ctx.lineTo(w, h * 0.5);
+      ctx.stroke();
+
+      const bars = 48;
+      const barW = (w - 16) / bars;
+      for (let i = 0; i < bars; i++) {
+        let amp = 0.06;
+        if (fftBins && analyserNode) {
+          const binIdx = Math.floor((i / bars) * (fftBins.length * 0.5));
+          amp = Math.max(0.05, fftBins[binIdx] / 255);
+        }
+        const barH = amp * (h - 24);
+        ctx.fillStyle = i < 12 ? `#63c7d6` : (i < 28 ? `#87d69b` : `#e8b954`);
+        ctx.fillRect(8 + i * barW, h - 10 - barH, Math.max(2, barW - 3), barH);
+      }
+    }
+
+    /* =========================================================================
+       MÓDULO 1 HANDLERS: AVATARES 3D & LIP-SYNC 3 BANDAS
+       ========================================================================= */
+    function populateAgentSelects() {
+      const sel1 = document.getElementById(`avatar-preset`);
+      const sel3 = document.getElementById(`story-agent`);
+      if (sel1) {
+        sel1.innerHTML = AGENTS_CREW.map(a => `<option value="${a.id}">${a.name} (${a.alias}) · ${a.hz} Hz</option>`).join(``);
+        sel1.value = appState.avatar.agentId;
+      }
+      if (sel3) {
+        sel3.innerHTML = AGENTS_CREW.map(a => `<option value="${a.id}">${a.name} (${a.hz} Hz)</option>`).join(``);
+        sel3.value = appState.story.agentId;
+      }
+    }
+
+    function applyAgentPreset(agentId) {
+      const ag = AGENTS_CREW.find(a => a.id === agentId);
+      if (!ag) return;
+      appState.avatar.agentId = ag.id;
+      appState.avatar.skinHex = ag.skinHex;
+      appState.avatar.fresnelHex = ag.fresnelHex;
+      appState.avatar.morph = ag.morph;
+      appState.avatar.curl = ag.curl;
+      appState.avatar.pitchHz = ag.hz;
+      appState.avatar.sdf = ag.sdf;
+
+      const sMorph = document.getElementById(`slider-morph`);
+      const nMorph = document.getElementById(`num-morph`);
+      const sCurl = document.getElementById(`slider-curl`);
+      const nPitch = document.getElementById(`num-pitch`);
+      const selSdf = document.getElementById(`avatar-sdf`);
+      if (sMorph) sMorph.value = ag.morph;
+      if (nMorph) nMorph.value = ag.morph;
+      if (sCurl) sCurl.value = ag.curl;
+      if (nPitch) nPitch.value = ag.hz;
+      if (selSdf) selSdf.value = ag.sdf;
+
+      activeSkinColor.set(ag.skinHex);
+      activeFresnelColor.set(ag.fresnelHex);
+      morphTargetProgress = ag.morph;
+      activeTurbulence = ag.curl;
+      updateSdfGeometry(ag.sdf);
+
+      const hzEl = document.getElementById(`tel-voice-hz`);
+      if (hzEl) hzEl.textContent = `Voz base: ${ag.hz} Hz`;
+
+      const fb = document.getElementById(`avatar-feedback`);
+      if (fb) fb.textContent = `Agente ${ag.name} cargado (${ag.role}). Modismo: "${ag.idiom}".`;
+      persistState();
+    }
+
+    function syncMorphFromSlider(val) {
+      const n = parseFloat(val);
+      const numEl = document.getElementById(`num-morph`);
+      if (numEl) numEl.value = n;
+      appState.avatar.morph = n;
+      morphTargetProgress = n;
+      persistState();
+    }
+
+    function syncMorphFromNumber(val) {
+      const n = Math.max(0, Math.min(1, parseFloat(val) || 0));
+      const slEl = document.getElementById(`slider-morph`);
+      if (slEl) slEl.value = n;
+      appState.avatar.morph = n;
+      morphTargetProgress = n;
+      persistState();
+    }
+
+    function syncCurlFromSlider(val) {
+      const n = parseFloat(val);
+      appState.avatar.curl = n;
+      activeTurbulence = n;
+      persistState();
+    }
+
+    function updateAvatarParams() {
+      const skinKey = document.getElementById(`avatar-skin-tone`)?.value || `warm_nordic`;
+      const fresnelKey = document.getElementById(`avatar-fresnel`)?.value || `cyan_galdr`;
+      const sdf = document.getElementById(`avatar-sdf`)?.value || `runa_gar`;
+      const pitch = parseInt(document.getElementById(`num-pitch`)?.value || `195`, 10);
+
+      appState.avatar.skinKey = skinKey;
+      appState.avatar.skinHex = SKIN_MAP[skinKey] || `#e2b49a`;
+      appState.avatar.fresnelKey = fresnelKey;
+      appState.avatar.fresnelHex = FRESNEL_MAP[fresnelKey] || `#63c7d6`;
+      appState.avatar.sdf = sdf;
+      appState.avatar.pitchHz = pitch;
+
+      activeSkinColor.set(appState.avatar.skinHex);
+      activeFresnelColor.set(appState.avatar.fresnelHex);
+      updateSdfGeometry(sdf);
+
+      const hzEl = document.getElementById(`tel-voice-hz`);
+      if (hzEl) hzEl.textContent = `Voz base: ${pitch} Hz`;
+      persistState();
+    }
+
+    function loadLipSyncPreset(lang) {
+      const inp = document.getElementById(`lipsync-phrase`);
+      if (!inp) return;
+      if (lang === `oe`) {
+        inp.value = `Hwæt we gardena in geardagum þeodcyninga þrym gefrunon`;
+      } else {
+        inp.value = `Bajo el cielo del norte las runas despiertan con luz y música.`;
+      }
+    }
+
+    function speakLipSyncTest() {
+      const phrase = document.getElementById(`lipsync-phrase`)?.value.trim() || `Hola Cristal TV`;
+      const pitch = parseInt(document.getElementById(`num-pitch`)?.value || `195`, 10);
+      speakFormantText(phrase, pitch);
+      const fb = document.getElementById(`avatar-feedback`);
+      if (fb) fb.textContent = `Sintetizando formantes F1/F2/F3 a ${pitch} Hz. Lip-Sync de 3 bandas activo.`;
+    }
+
+    function buildAvatarPackage() {
+      const ag = AGENTS_CREW.find(a => a.id === appState.avatar.agentId) || AGENTS_CREW[1];
+      const phrase = document.getElementById(`lipsync-phrase`)?.value.trim() || `Señal procedural activa en Cristal TV.`;
+      return {
+        version: `1.1`,
+        id: `galdr-avatar-${Date.now()}`,
+        metadata: {
+          titulo: `Cápsula Avatar: ${ag.name} (${ag.alias})`,
+          categoria: `avatar_vivo`,
+          duracionSegundos: 10,
+          runaPrincipal: { orden: 4, nombre: `Os`, simbolo: `ᚩ` },
+          agentesParticipantes: [ag.id]
+        },
+        audioScore: {
+          tempoBPM: appState.music.bpm,
+          escalaRacional: JUST_SCALE,
+          frecuenciaBaseHz: 110,
+          eventosMusicales: [
+            { tiempoInicio: 0.0, duracion: 3.0, instrumento: `tagelharpa`, gradoEscala: 0, intensidad: 0.6 },
+            { tiempoInicio: 3.5, duracion: 5.0, instrumento: `tagelharpa`, gradoEscala: 4, intensidad: 0.55 }
+          ]
+        },
+        libreto: [
+          {
+            tiempoInicio: 0.8,
+            agenteId: ag.id,
+            capa1_InglesAntiguo: `ᚩ ${ag.alias} — ${ag.hz} Hz · SDF ${appState.avatar.sdf}`,
+            capa2_InglesModerno: `“${ag.idiom}” — Live Procedural Broadcast`,
+            capa3_EspanolCultural: phrase,
+            tonoBaseHz: appState.avatar.pitchHz
+          }
+        ],
+        escenasVisuales: [
+          { tiempoInicio: 0.0, estadoMorfogenesis: appState.avatar.morph, turbulenciaCurl: appState.avatar.curl, anguloCamara: `primer_plano`, siluetaSDF: appState.avatar.sdf, fresnelHex: appState.avatar.fresnelHex, skinHex: appState.avatar.skinHex },
+          { tiempoInicio: 6.5, estadoMorfogenesis: 1.0, turbulenciaCurl: 1.8, anguloCamara: `panoramica_runica`, siluetaSDF: appState.avatar.sdf, fresnelHex: appState.avatar.fresnelHex, skinHex: appState.avatar.skinHex }
+        ],
+        comicPanels: []
+      };
+    }
+
+    function sendAvatarToPreview() {
+      appState.pvwPkg = buildAvatarPackage();
+      switchMonitorBus(`PVW`);
+      applyPackageFrame(appState.pvwPkg, 0);
+      updatePvwSummary();
+      const fb = document.getElementById(`avatar-feedback`);
+      if (fb) fb.textContent = `Avatar enviado a bus PVW. Pulsa "CUT → ON AIR" para emitirlo en pantalla principal.`;
+    }
+
+    function dumpAvatarDirectly() {
+      appState.pvwPkg = buildAvatarPackage();
+      dumpToOnAir(`AUTO`);
+      speakLipSyncTest();
+    }
+
+    /* =========================================================================
+       MÓDULO 2 HANDLERS: TECLADO 33 RUNAS & ROCK NÓRDICO
+       ========================================================================= */
+    function renderRuneKeyboard() {
+      const container = document.getElementById(`rune-keyboard`);
+      if (!container) return;
+      const tuning = document.getElementById(`music-tuning`)?.value || `edo33`;
+      appState.music.tuning = tuning;
+
+      container.innerHTML = RUNES_33.map(r => {
+        const hz = computeRuneHz(r, tuning);
+        return `
+          <button type="button" class="rune-key" id="rune-btn-${r.idx}" onclick="playSingleRune(${r.idx})" title="${r.name} · ${r.phoneme} · p=${r.prime}">
+            <span class="rune-glyph">${r.glyph}</span>
+            <span class="rune-name">${r.name}</span>
+            <span class="rune-hz">${hz.toFixed(1)} Hz</span>
+          </button>
+        `;
+      }).join(``);
+    }
+
+    function playSingleRune(idx) {
+      const r = RUNES_33[idx];
+      if (!r) return;
+      appState.music.selectedRuneIdx = idx;
+      const tuning = document.getElementById(`music-tuning`)?.value || `edo33`;
+      const inst = document.getElementById(`music-instrument`)?.value || `tagelharpa`;
+      const hz = computeRuneHz(r, tuning);
+
+      triggerInstrumentNote(inst, hz, 0.85, 0.8, r);
+      updateSdfGeometry(r.sdf);
+      activeFresnelColor.set(r.color);
+      morphTargetProgress = 0.72;
+
+      document.querySelectorAll(`.rune-key`).forEach(el => el.classList.remove(`is-playing`));
+      const btn = document.getElementById(`rune-btn-${idx}`);
+      if (btn) btn.classList.add(`is-playing`);
+
+      const fb = document.getElementById(`music-feedback`);
+      if (fb) fb.textContent = `Runa ${r.glyph} ${r.name} (${r.phoneme}) · Primo p=${r.prime} · ${hz.toFixed(2)} Hz · Instrumento: ${inst}.`;
+    }
+
+    function encodePhraseToRunes() {
+      const raw = document.getElementById(`rune-lyric-input`)?.value || ``;
+      appState.music.lyric = raw;
+      const clean = raw.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``).replace(/[^a-z]/g, ``);
+      const selected = [];
+      let godel = 1n;
+
+      for (let i = 0; i < Math.min(clean.length, 16); i++) {
+        const code = clean.charCodeAt(i) - 97;
+        const r = RUNES_33[code % 33];
+        selected.push(r);
+        godel *= BigInt(r.prime);
+      }
+      const glyphs = selected.map(r => r.glyph).join(` `) || `ᚠ`;
+      const godelStr = godel.toString();
+      const shortGodel = godelStr.length > 22 ? `${godelStr.slice(0, 12)}…(${godelStr.length} dígitos)` : godelStr;
+      const outEl = document.getElementById(`godel-readout`);
+      if (outEl) outEl.textContent = `Runas: ${glyphs} · Firma Gödel G = ${shortGodel}`;
+      return selected;
+    }
+
+    function updateMusicSettings() {
+      appState.music.instrument = document.getElementById(`music-instrument`)?.value || `tagelharpa`;
+      persistState();
+    }
+
+    function syncBpmFromSlider(val) {
+      const n = parseInt(val, 10);
+      const numEl = document.getElementById(`num-bpm`);
+      if (numEl) numEl.value = n;
+      appState.music.bpm = n;
+      persistState();
+    }
+
+    function syncBpmFromNumber(val) {
+      const n = Math.max(60, Math.min(148, parseInt(val, 10) || 84));
+      const slEl = document.getElementById(`slider-bpm`);
+      if (slEl) slEl.value = n;
+      appState.music.bpm = n;
+      persistState();
+    }
+
+    let arrangementTimers = [];
+    function playRuneArrangement() {
+      arrangementTimers.forEach(t => clearTimeout(t));
+      arrangementTimers = [];
+      ensureAudioEngine();
+
+      const seq = encodePhraseToRunes();
+      const runesToPlay = seq.length ? seq : [RUNES_33[0], RUNES_33[3], RUNES_33[16], RUNES_33[20]];
+      const bpm = appState.music.bpm || 84;
+      const stepMs = (60 / bpm) * 500; // eighth note
+      const tuning = document.getElementById(`music-tuning`)?.value || `edo33`;
+      const inst = document.getElementById(`music-instrument`)?.value || `tagelharpa`;
+
+      runesToPlay.forEach((r, i) => {
+        const timer = setTimeout(() => {
+          const hz = computeRuneHz(r, tuning);
+          triggerInstrumentNote(inst, hz, (stepMs / 1000) * 1.4, 0.78, r);
+          if (i % 2 === 0) triggerInstrumentNote(`tambor`, 65, 0.35, 0.85, r);
+          if (i % 4 === 0) triggerInstrumentNote(`vocoder`, hz * 0.5, 0.55, 0.55, r);
+
+          document.querySelectorAll(`.rune-key`).forEach(el => el.classList.remove(`is-playing`));
+          const btn = document.getElementById(`rune-btn-${r.idx}`);
+          if (btn) btn.classList.add(`is-playing`);
+          morphTargetProgress = 0.85;
+          activeFresnelColor.set(r.color);
+          updateSdfGeometry(r.sdf);
+        }, i * stepMs);
+        arrangementTimers.push(timer);
+      });
+
+      const fb = document.getElementById(`music-feedback`);
+      if (fb) fb.textContent = `Reproduciendo arreglo Rock Nórdico (${runesToPlay.length} runas a ${bpm} BPM · ${inst} + Tambor + Vocoder).`;
+    }
+
+    function dumpMusicToOnAir() {
+      const seq = encodePhraseToRunes();
+      const runes = seq.length ? seq : [RUNES_33[5], RUNES_33[16], RUNES_33[20], RUNES_33[32]];
+      const bpm = appState.music.bpm || 84;
+      const stepSec = (60 / bpm) * 0.5;
+      const eventos = [];
+      runes.forEach((r, i) => {
+        eventos.push({
+          tiempoInicio: Number((i * stepSec).toFixed(2)),
+          duracion: Number((stepSec * 1.35).toFixed(2)),
+          instrumento: appState.music.instrument,
+          gradoEscala: i % JUST_SCALE.length,
+          intensidad: 0.78
+        });
+        if (i % 2 === 0) {
+          eventos.push({
+            tiempoInicio: Number((i * stepSec).toFixed(2)),
+            duracion: 0.35,
+            instrumento: `tambor`,
+            gradoEscala: 0,
+            intensidad: 0.88
+          });
+        }
+      });
+
+      appState.pvwPkg = {
+        version: `1.1`,
+        id: `galdr-rock-${Date.now()}`,
+        metadata: {
+          titulo: `The Iron Skald: ${appState.music.lyric.slice(0, 28)}`,
+          categoria: `rock_nordico`,
+          duracionSegundos: Math.ceil(runes.length * stepSec + 2),
+          runaPrincipal: { orden: runes[0].idx + 1, nombre: runes[0].name, simbolo: runes[0].glyph },
+          agentesParticipantes: [`freya_lindholm`, `cole_riff`, `bjorn_hammer`]
+        },
+        audioScore: {
+          tempoBPM: bpm,
+          escalaRacional: JUST_SCALE,
+          frecuenciaBaseHz: BASE_HZ * 0.5,
+          eventosMusicales: eventos
+        },
+        libreto: [
+          {
+            tiempoInicio: 0.3,
+            agenteId: `cole_riff`,
+            capa1_InglesAntiguo: runes.map(r => r.glyph).join(` `) + ` · 261.6256 Hz`,
+            capa2_InglesModerno: `The Iron Skald — Live Procedural Session (${bpm} BPM)`,
+            capa3_EspanolCultural: `Arreglo sonoro-rúnico en vivo: "${appState.music.lyric}"`,
+            tonoBaseHz: 112
+          }
+        ],
+        escenasVisuales: [
+          { tiempoInicio: 0.0, estadoMorfogenesis: 0.92, turbulenciaCurl: 1.9, anguloCamara: `panoramica_runica`, siluetaSDF: runes[0].sdf, fresnelHex: `#e8b954`, skinHex: `#d49e83` }
+        ],
+        comicPanels: []
+      };
+      dumpToOnAir(`AUTO`);
+    }
+
+    /* =========================================================================
+       MÓDULO 3 HANDLERS: GALDR STORY COMPILER & CÓMICS VIVOS
+       ========================================================================= */
+    function detectDominantRune(text) {
+      const norm = text.toLowerCase().normalize(`NFD`).replace(/[\u0300-\u036f]/g, ``);
+      let bestRune = RUNES_33[20]; // Lagu default
+      let bestHits = -1;
+
+      RUNES_33.forEach(r => {
+        let hits = 0;
+        r.keywords.forEach(kw => {
+          if (norm.includes(kw)) hits++;
+        });
+        if (hits > bestHits) {
+          bestHits = hits;
+          bestRune = r;
+        }
+      });
+      return bestHits > 0 ? bestRune : RUNES_33[3]; // Os default if none matched
+    }
+
+    function adaptToOldEnglishPhonetic(sentence) {
+      return sentence
+        .replace(/th|z/gi, `þ`)
+        .replace(/c([ei])/gi, `c$1`)
+        .replace(/qu/gi, `cw`)
+        .replace(/á|é|í|ó|ú/gi, m => ({ á: `ā`, é: `ē`, í: `ī`, ó: `ō`, ú: `ū` }[m] || m));
+    }
+
+    function buildComicPanelSvg(panel, rune) {
+      const bg = `#111a1e`;
+      const stroke = rune.color || `#63c7d6`;
+      const glyph = rune.glyph || `ᚸ`;
+      const shapePath = panel.idx % 2 === 0
+        ? `M25,85 Q90,30 145,75 T255,65`
+        : `M35,88 L95,38 L145,72 L205,28 L250,88`;
+      const caption = panel.caption.slice(0, 38).replace(/</g, ``).replace(/>/g, ``);
+      return `
+        <rect width="280" height="110" fill="${bg}" rx="6"/>
+        <circle cx="${50 + panel.idx * 50}" cy="34" r="16" fill="none" stroke="${stroke}" stroke-width="1.5" opacity="0.65"/>
+        <text x="${50 + panel.idx * 50}" y="40" text-anchor="middle" fill="${stroke}" font-size="16" font-family="serif">${glyph}</text>
+        <path d="${shapePath}" fill="none" stroke="#87d69b" stroke-width="2" opacity="0.8"/>
+        <rect x="8" y="82" width="264" height="22" rx="4" fill="#0c1214" stroke="#38515c" stroke-width="1"/>
+        <text x="16" y="97" fill="#edf3f5" font-size="10" font-family="monospace">${caption}…</text>
+      `;
+    }
+
+    function compileStoryPackage() {
+      const title = document.getElementById(`story-title`)?.value.trim() || `Crónica Procedural`;
+      const category = document.getElementById(`story-category`)?.value || `saga`;
+      const agentId = document.getElementById(`story-agent`)?.value || `maya_vance`;
+      const rawText = document.getElementById(`story-text`)?.value.trim() || ``;
+
+      appState.story = { title, category, agentId, text: rawText };
+
+      const agent = AGENTS_CREW.find(a => a.id === agentId) || AGENTS_CREW[1];
+      const rune = detectDominantRune(rawText);
+      const sentences = rawText.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 3);
+      const lines = sentences.length ? sentences : [rawText || `Señal abierta de Cristal TV.`];
+
+      const libreto = [];
+      const escenasVisuales = [];
+      const eventosMusicales = [];
+      const comicPanels = [];
+
+      let cursor = 0.0;
+      escenasVisuales.push({
+        tiempoInicio: 0.0,
+        estadoMorfogenesis: 1.0,
+        turbulenciaCurl: 1.8,
+        anguloCamara: `panoramica_runica`,
+        siluetaSDF: rune.sdf,
+        fresnelHex: rune.color,
+        skinHex: agent.skinHex
+      });
+      eventosMusicales.push(
+        { tiempoInicio: 0.0, duracion: 2.8, instrumento: `lur`, gradoEscala: 0, intensidad: 0.85 },
+        { tiempoInicio: 1.1, duracion: 0.45, instrumento: `tambor`, gradoEscala: 0, intensidad: 0.9 }
+      );
+
+      cursor = 2.4;
+
+      lines.forEach((phrase, idx) => {
+        const oldPh = adaptToOldEnglishPhonetic(phrase);
+        const dur = Math.max(2.6, Math.min(6.5, phrase.length * 0.075));
+
+        libreto.push({
+          tiempoInicio: Number(cursor.toFixed(2)),
+          agenteId: agent.id,
+          capa1_InglesAntiguo: `${rune.glyph} ${rune.name} — ${oldPh.slice(0, 64)}`,
+          capa2_InglesModerno: `${agent.name} · “${agent.idiom}”`,
+          capa3_EspanolCultural: phrase,
+          tonoBaseHz: agent.hz
+        });
+
+        eventosMusicales.push({
+          tiempoInicio: Number(cursor.toFixed(2)),
+          duracion: Number((dur + 0.5).toFixed(2)),
+          instrumento: `tagelharpa`,
+          gradoEscala: (idx * 2) % JUST_SCALE.length,
+          intensidad: 0.62
+        });
+
+        const isComic = category === `comic_vivo`;
+        escenasVisuales.push({
+          tiempoInicio: Number(cursor.toFixed(2)),
+          estadoMorfogenesis: isComic ? 0.55 : (idx % 2 === 0 ? 0.05 : 0.72),
+          turbulenciaCurl: idx % 2 === 0 ? 0.4 : 1.35,
+          anguloCamara: idx % 2 === 0 ? `primer_plano` : `plano_medio`,
+          siluetaSDF: rune.sdf,
+          fresnelHex: agent.fresnelHex,
+          skinHex: agent.skinHex
+        });
+
+        if (idx < 4) {
+          comicPanels.push({
+            idx,
+            tiempoInicio: Number(cursor.toFixed(2)),
+            caption: phrase,
+            svgInner: buildComicPanelSvg({ idx, caption: phrase }, rune)
+          });
+        }
+
+        cursor += dur + 0.6;
+      });
+
+      // Ensure 4 comic panels always available in storyboard preview
+      while (comicPanels.length < 4) {
+        const idx = comicPanels.length;
+        const cap = `Escena ${idx + 1} · Runa ${rune.name} (${rune.glyph})`;
+        comicPanels.push({
+          idx,
+          tiempoInicio: Number(cursor.toFixed(2)),
+          caption: cap,
+          svgInner: buildComicPanelSvg({ idx, caption: cap }, rune)
+        });
+      }
+
+      escenasVisuales.push({
+        tiempoInicio: Number(cursor.toFixed(2)),
+        estadoMorfogenesis: 1.0,
+        turbulenciaCurl: 2.0,
+        anguloCamara: `panoramica_runica`,
+        siluetaSDF: rune.sdf,
+        fresnelHex: rune.color,
+        skinHex: agent.skinHex
+      });
+
+      const pkg = {
+        version: `1.1`,
+        id: `galdr-${Date.now()}`,
+        metadata: {
+          titulo: title,
+          categoria: category,
+          duracionSegundos: Math.ceil(cursor + 2.8),
+          runaPrincipal: { orden: rune.idx + 1, nombre: rune.name, simbolo: rune.glyph },
+          agentesParticipantes: [agent.id]
+        },
+        audioScore: {
+          tempoBPM: appState.music.bpm || 76,
+          escalaRacional: JUST_SCALE,
+          frecuenciaBaseHz: 98,
+          eventosMusicales
+        },
+        libreto,
+        escenasVisuales,
+        comicPanels
+      };
+
+      appState.compiledPkg = pkg;
+      appState.pvwPkg = pkg;
+      renderStoryPreview(pkg, rune);
+      updatePvwSummary();
+      persistState();
+
+      const fb = document.getElementById(`story-feedback`);
+      const bytes = new Blob([JSON.stringify(pkg)]).size;
+      if (fb) fb.textContent = `Paquete compilado (${(bytes / 1024).toFixed(2)} KB) · Runa dominante: ${rune.glyph} ${rune.name} · Listo en PVW.`;
+      return pkg;
+    }
+
+    function renderStoryPreview(pkg, rune) {
+      const badge = document.getElementById(`story-rune-badge`);
+      if (badge && rune) badge.textContent = `Runa ${rune.glyph} ${rune.name} (p=${rune.prime})`;
+
+      const board = document.getElementById(`comic-storyboard`);
+      if (board && pkg.comicPanels) {
+        board.innerHTML = pkg.comicPanels.map((p, i) => `
+          <div class="comic-panel-card" id="comic-card-${i}" onclick="previewComicPanel(${i})">
+            <span class="data-label">Viñeta ${i + 1} · t=${p.tiempoInicio}s</span>
+            <svg class="comic-svg" viewBox="0 0 280 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${p.svgInner}</svg>
+          </div>
+        `).join(``);
+      }
+
+      const jsonEl = document.getElementById(`galdr-json-preview`);
+      if (jsonEl) {
+        const cleanPkg = { ...pkg, comicPanels: pkg.comicPanels.map(c => ({ idx: c.idx, tiempoInicio: c.tiempoInicio, caption: c.caption })) };
+        jsonEl.textContent = JSON.stringify(cleanPkg, null, 2);
+      }
+    }
+
+    function previewComicPanel(idx) {
+      document.querySelectorAll(`.comic-panel-card`).forEach((el, i) => el.classList.toggle(`is-active`, i === idx));
+      const pkg = appState.compiledPkg || appState.pvwPkg;
+      if (!pkg || !pkg.comicPanels || !pkg.comicPanels[idx]) return;
+      const overlay = document.getElementById(`comic-stage-overlay`);
+      const svg = document.getElementById(`comic-stage-svg`);
+      const cap = document.getElementById(`comic-stage-caption`);
+      if (overlay && svg && cap) {
+        overlay.classList.add(`is-visible`);
+        cap.textContent = `VIÑETA ${idx + 1}/4 · CÓMIC VIVO`;
+        svg.innerHTML = pkg.comicPanels[idx].svgInner;
+      }
+    }
+
+    function loadStoryPreset(key) {
+      const titleEl = document.getElementById(`story-title`);
+      const catEl = document.getElementById(`story-category`);
+      const textEl = document.getElementById(`story-text`);
+      if (!titleEl || !catEl || !textEl) return;
+
+      if (key === `beowulf`) {
+        titleEl.value = `El Llamado de los Daneses (Beowulf I)`;
+        catEl.value = `saga`;
+        textEl.value = `Escuchad la gloria de los reyes de la lanza en los días antiguos. Un guerrero cruzó el mar bajo el cielo del norte para proteger el gran salón de hidromiel.`;
+      } else if (key === `thor`) {
+        titleEl.value = `Crónica Viva: Thor y Útgarða-Loki`;
+        catEl.value = `comic_vivo`;
+        textEl.value = `Thor marchó hacia la fortaleza de hielo entre tormenta y relámpagos. Alzó su martillo frente al gigante, pero la ilusión del hielo probó su fuerza y su espíritu.`;
+      } else {
+        titleEl.value = `La Travesía del Norte`;
+        catEl.value = `saga`;
+        textEl.value = `En los días antiguos, cuando el mar aún guardaba los secretos de los primeros reyes, un barco de roble cruzó la tormenta del norte. El héroe empuñó su lanza bajo el sol invernal y juró proteger su reino. Así nació la leyenda que los escaldos cantan junto al fuego del salón.`;
+      }
+      compileStoryPackage();
+    }
+
+    function dumpCompiledStoryToOnAir() {
+      const pkg = compileStoryPackage();
+      appState.pvwPkg = pkg;
+      dumpToOnAir(`AUTO`);
+    }
+
+    function exportGaldrJson() {
+      const pkg = appState.compiledPkg || compileStoryPackage();
+      const content = JSON.stringify(pkg, null, 2);
+      const filename = `${(pkg.metadata.titulo || `programa`).toLowerCase().replace(/[^a-z0-9]+/g, `_`)}.galdr.json`;
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename
+        });
+      } else {
+        const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement(`a`);
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      const fb = document.getElementById(`story-feedback`);
+      if (fb) fb.textContent = `Exportado archivo ${filename} correctamente.`;
+    }
+
+    /* =========================================================================
+       MASTER CONTROL ROOM (MCR): PGM / PVW, TIMELINE Y PARRILLA 24H
+       ========================================================================= */
+    let programPlayback = {
+      playing: false,
+      elapsed: 0,
+      firedMusic: new Set(),
+      firedLibreto: new Set(),
+      firedEscena: new Set()
+    };
+
+    function switchMonitorBus(bus) {
+      appState.monitorBus = bus;
+      const badge = document.getElementById(`hud-bus-badge`);
+      const pkg = bus === `PGM` ? appState.pgmPkg : appState.pvwPkg;
+      if (badge) {
+        badge.textContent = bus === `PGM` ? `ON AIR · PGM` : `PREVIEW · PVW`;
+        badge.classList.toggle(`is-pgm`, bus === `PGM`);
+        badge.classList.toggle(`is-pvw`, bus === `PVW`);
+      }
+      const titleEl = document.getElementById(`stage-program-title`);
+      if (titleEl && pkg) titleEl.textContent = pkg.metadata.titulo;
+      if (pkg) applyPackageFrame(pkg, 0);
+    }
+
+    function updatePvwSummary() {
+      const sum = document.getElementById(`pvw-summary`);
+      if (sum && appState.pvwPkg) {
+        sum.textContent = `PVW listo: ${appState.pvwPkg.metadata.titulo} (${appState.pvwPkg.metadata.duracionSegundos}s · Runa ${appState.pvwPkg.metadata.runaPrincipal.simbolo})`;
+      }
+    }
+
+    function dumpToOnAir(mode) {
+      if (!appState.pvwPkg) return;
+      appState.pgmPkg = JSON.parse(JSON.stringify(appState.pvwPkg));
+      appState.monitorBus = `PGM`;
+
+      // Update active slot in 24h schedule
+      const idx = appState.activeSlotIdx;
+      if (appState.schedule[idx]) {
+        appState.schedule[idx].title = appState.pgmPkg.metadata.titulo;
+        appState.schedule[idx].category = appState.pgmPkg.metadata.categoria;
+        appState.schedule[idx].pkg = appState.pgmPkg;
+      }
+
+      renderScheduleList();
+      switchMonitorBus(`PGM`);
+      startProgramPlayback();
+
+      const fb = document.getElementById(`mcr-feedback`);
+      if (fb) fb.textContent = `Volcado ${mode} ejecutado: "${appState.pgmPkg.metadata.titulo}" emitiéndose en ON AIR / PGM.`;
+      persistState();
+    }
+
+    function queueCurrentStudioItem() {
+      const pkg = appState.compiledPkg || appState.pvwPkg;
+      if (!pkg) return;
+      appState.schedule.push({
+        slot: `COLA +${appState.schedule.length - 4}`,
+        title: pkg.metadata.titulo,
+        agent: pkg.metadata.agentesParticipantes[0] || `Galdr Studio`,
+        category: pkg.metadata.categoria,
+        pkg: JSON.parse(JSON.stringify(pkg))
+      });
+      renderScheduleList();
+      persistState();
+      const fb = document.getElementById(`mcr-feedback`);
+      if (fb) fb.textContent = `Programa "${pkg.metadata.titulo}" añadido a la parrilla de El Arquitecto.`;
+    }
+
+    function renderScheduleList() {
+      const list = document.getElementById(`schedule-list`);
+      if (!list) return;
+      list.innerHTML = appState.schedule.map((item, idx) => {
+        const isLive = idx === appState.activeSlotIdx;
+        return `
+          <div class="schedule-row ${isLive ? `is-live` : ``}">
+            <span class="data-label">${item.slot}</span>
+            <div>
+              <div style="font-weight: 600; font-size: 0.875rem;">${item.title}</div>
+              <div class="data-label">${item.agent} · ${item.category}</div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="loadSlotToAir(${idx})">${isLive ? `EN VIVO` : `Emitir`}</button>
+          </div>
+        `;
+      }).join(``);
+    }
+
+    function loadSlotToAir(idx) {
+      appState.activeSlotIdx = idx;
+      const item = appState.schedule[idx];
+      if (!item) return;
+      if (item.pkg) {
+        appState.pvwPkg = JSON.parse(JSON.stringify(item.pkg));
+        dumpToOnAir(`CUT`);
+      } else {
+        // Generate procedural broadcast block on the fly for empty grid slots
+        document.getElementById(`story-title`).value = item.title;
+        document.getElementById(`story-category`).value = item.category === `rock_nordico` ? `saga` : item.category;
+        compileStoryPackage();
+        dumpToOnAir(`AUTO`);
+      }
+    }
+
+    function toggleProgramPlayback() {
+      if (programPlayback.playing) {
+        stopAllAudioAndPlayback();
+      } else {
+        startProgramPlayback();
+      }
+    }
+
+    function startProgramPlayback() {
+      ensureAudioEngine();
+      programPlayback.playing = true;
+      programPlayback.elapsed = 0;
+      programPlayback.firedMusic.clear();
+      programPlayback.firedLibreto.clear();
+      programPlayback.firedEscena.clear();
+      const btn = document.getElementById(`btn-play-pgm`);
+      if (btn) btn.textContent = `⏸ Pausar Emisión`;
+      const st = document.getElementById(`tel-state`);
+      if (st) st.textContent = `Transmitiendo ON AIR`;
+    }
+
+    function stopAllAudioAndPlayback() {
+      programPlayback.playing = false;
+      clearSpeechTimers();
+      arrangementTimers.forEach(t => clearTimeout(t));
+      arrangementTimers = [];
+      setAutoDucking(false);
+      const btn = document.getElementById(`btn-play-pgm`);
+      if (btn) btn.textContent = `▶ Reproducir Emisión`;
+      const st = document.getElementById(`tel-state`);
+      if (st) st.textContent = `En espera · Listo`;
+    }
+
+    function applyPackageFrame(pkg, t) {
+      if (!pkg) return;
+      const comicOverlay = document.getElementById(`comic-stage-overlay`);
+      const isComic = pkg.metadata.categoria === `comic_vivo` && pkg.comicPanels && pkg.comicPanels.length > 0;
+      if (comicOverlay) {
+        comicOverlay.classList.toggle(`is-visible`, isComic);
+      }
+
+      if (pkg.escenasVisuales && pkg.escenasVisuales.length) {
+        let activeScene = pkg.escenasVisuales[0];
+        pkg.escenasVisuales.forEach(sc => {
+          if (t >= sc.tiempoInicio) activeScene = sc;
+        });
+        morphTargetProgress = activeScene.estadoMorfogenesis;
+        activeTurbulence = activeScene.turbulenciaCurl || 1.0;
+        activeCameraMode = activeScene.anguloCamara || `primer_plano`;
+        if (activeScene.siluetaSDF) updateSdfGeometry(activeScene.siluetaSDF);
+        if (activeScene.fresnelHex) activeFresnelColor.set(activeScene.fresnelHex);
+        if (activeScene.skinHex) activeSkinColor.set(activeScene.skinHex);
+      }
+    }
+
+    function tickProgramTimeline(dt) {
+      const pkg = appState.monitorBus === `PGM` ? appState.pgmPkg : appState.pvwPkg;
+      if (!pkg) return;
+      programPlayback.elapsed += dt;
+      const t = programPlayback.elapsed;
+
+      const clockEl = document.getElementById(`tel-clock`);
+      if (clockEl) clockEl.textContent = `00:${t.toFixed(1).padStart(4, `0`)}`;
+
+      // Trigger music events
+      (pkg.audioScore?.eventosMusicales || []).forEach((ev, i) => {
+        if (t >= ev.tiempoInicio && !programPlayback.firedMusic.has(i)) {
+          programPlayback.firedMusic.add(i);
+          const ratio = (pkg.audioScore.escalaRacional || JUST_SCALE)[ev.gradoEscala || 0] || 1;
+          const base = pkg.audioScore.frecuenciaBaseHz || 98;
+          triggerInstrumentNote(ev.instrumento, base * ratio, ev.duracion, ev.intensidad, RUNES_33[0]);
+        }
+      });
+
+      // Trigger libreto + triple lower-third + formant lip-sync
+      (pkg.libreto || []).forEach((line, i) => {
+        if (t >= line.tiempoInicio && !programPlayback.firedLibreto.has(i)) {
+          programPlayback.firedLibreto.add(i);
+          const lt1 = document.getElementById(`lt-old-english`);
+          const lt2 = document.getElementById(`lt-modern-english`);
+          const lt3 = document.getElementById(`lt-spanish`);
+          if (lt1) lt1.textContent = line.capa1_InglesAntiguo;
+          if (lt2) lt2.textContent = line.capa2_InglesModerno;
+          if (lt3) lt3.textContent = line.capa3_EspanolCultural;
+
+          const hzEl = document.getElementById(`tel-voice-hz`);
+          if (hzEl) hzEl.textContent = `Voz base: ${line.tonoBaseHz || 140} Hz`;
+
+          speakFormantText(line.capa3_EspanolCultural || line.capa1_InglesAntiguo, line.tonoBaseHz || 140);
+
+          if (pkg.metadata.categoria === `comic_vivo` && pkg.comicPanels && pkg.comicPanels[i]) {
+            previewComicPanel(i);
+          }
+        }
+      });
+
+      // Trigger visual scene changes
+      applyPackageFrame(pkg, t);
+
+      if (t >= (pkg.metadata.duracionSegundos || 18)) {
+        programPlayback.elapsed = 0;
+        programPlayback.firedMusic.clear();
+        programPlayback.firedLibreto.clear();
+        programPlayback.firedEscena.clear();
+      }
+    }
+
+    /* =========================================================================
+       NAVEGACIÓN DE MÓDULOS Y PERSISTENCIA SHIM API
+       ========================================================================= */
+    function selectModule(modNum) {
+      appState.activeModule = modNum;
+      [1, 2, 3].forEach(n => {
+        const tab = document.getElementById(`tab-mod-${n}`);
+        const sec = document.getElementById(`module-${n}`);
+        if (tab) tab.classList.toggle(`is-active`, n === modNum);
+        if (sec) sec.classList.toggle(`is-active`, n === modNum);
+      });
+      if (modNum === 2) drawSpectrumCanvas();
+      persistState();
+    }
+
+    let saveDebounceTimer = null;
+    function persistState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(async () => {
+        try {
+          const compactState = {
+            activeModule: appState.activeModule,
+            avatar: appState.avatar,
+            music: appState.music,
+            story: appState.story,
+            activeSlotIdx: appState.activeSlotIdx
+          };
+          await window.notebookAppApi.setAppState(compactState);
+        } catch (err) {
+          // Silently ignore persistence errors in offline standalone view
+        }
+      }, 250);
+    }
+
+    async function bootstrapStudio() {
+      populateAgentSelects();
+      renderRuneKeyboard();
+      encodePhraseToRunes();
+      renderScheduleList();
+      initThreeStage();
+
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved) {
+            if (saved.avatar) appState.avatar = { ...appState.avatar, ...saved.avatar };
+            if (saved.music) appState.music = { ...appState.music, ...saved.music };
+            if (saved.story) appState.story = { ...appState.story, ...saved.story };
+            if (typeof saved.activeSlotIdx === `number`) appState.activeSlotIdx = saved.activeSlotIdx;
+            if (typeof saved.activeModule === `number`) selectModule(saved.activeModule);
+
+            const stTitle = document.getElementById(`story-title`);
+            const stCat = document.getElementById(`story-category`);
+            const stAgent = document.getElementById(`story-agent`);
+            const stText = document.getElementById(`story-text`);
+            if (stTitle) stTitle.value = appState.story.title;
+            if (stCat) stCat.value = appState.story.category;
+            if (stAgent) stAgent.value = appState.story.agentId;
+            if (stText) stText.value = appState.story.text;
+
+            const bpmS = document.getElementById(`slider-bpm`);
+            const bpmN = document.getElementById(`num-bpm`);
+            if (bpmS) bpmS.value = appState.music.bpm;
+            if (bpmN) bpmN.value = appState.music.bpm;
+
+            applyAgentPreset(appState.avatar.agentId);
+          }
+        }
+      } catch (err) {
+        // Fallback to defaults
+      }
+
+      compileStoryPackage();
+      switchMonitorBus(`PGM`);
+      updatePvwSummary();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, bootstrapStudio);
+  </script>
+</body>
+</html>

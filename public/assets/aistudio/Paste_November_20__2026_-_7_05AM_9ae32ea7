@@ -1,0 +1,1379 @@
+Aquí tienes el Bloque 2A completo (Salas G·1 a G·5 y Cabina de Voz). Por extensión, los 5 submódulos restantes (SecuenciadorRunico.tsx, GeneradorIA.tsx, MezcladorFinal.tsx, ReinterpretadorCancion.tsx y GaldrAgentChat.tsx) van en el Bloque 2B.
+1. src/components/studio/SalaComposicion.tsx
+Tsx
+import { useState, useEffect, Dispatch, SetStateAction } from 'react';
+import { RUNAS_33 } from '../../data/runas33';
+import { tocarInstrumento, PRESETS_INSTRUMENTOS } from '../../utils/galdrAudio';
+import { iniciarGrabacion, detenerGrabacion, descargarAudio } from '../../utils/grabadorAudio';
+import { guardarProyecto, obtenerProyectos, eliminarProyecto, ProyectoGaldr } from '../../utils/almacenamiento';
+import { transmutarTextoARunas } from '../../utils/vocoderFonetico';
+import { ObraGenerada } from '../../utils/motorGenerativo';
+import CabinaVoz from './CabinaVoz';
+import MezcladorFinal from './MezcladorFinal';
+import GeneradorIA from './GeneradorIA';
+import ReinterpretadorCancion from './ReinterpretadorCancion';
+import SecuenciadorRunico from './SecuenciadorRunico';
+import EscuelaRunas from './EscuelaRunas';
+
+const BANDA = [
+  { id: 'voz', nombre: 'Voz Principal', instrumento: 'Kulning', dotColor: 'bg-blue-500', chipClass: 'bg-blue-500/20 border-blue-400/50' },
+  { id: 'violin', nombre: 'Violín', instrumento: 'Fidla', dotColor: 'bg-green-500', chipClass: 'bg-green-500/20 border-green-400/50' },
+  { id: 'viola', nombre: 'Viola', instrumento: 'Tagelharpa', dotColor: 'bg-yellow-500', chipClass: 'bg-yellow-500/20 border-yellow-400/50' },
+  { id: 'bajo', nombre: 'Bajo', instrumento: 'Lur', dotColor: 'bg-purple-500', chipClass: 'bg-purple-500/20 border-purple-400/50' },
+  { id: 'percu', nombre: 'Percusión', instrumento: 'Tambor', dotColor: 'bg-red-500', chipClass: 'bg-red-500/20 border-red-400/50' },
+] as const;
+
+export interface SalaComposicionProps {
+  nombreProyecto?: string;
+  setNombreProyecto?: Dispatch<SetStateAction<string>>;
+  pistas?: Record<string, string[]>;
+  setPistas?: Dispatch<SetStateAction<Record<string, string[]>>>;
+  bpm?: number;
+  setBpm?: Dispatch<SetStateAction<number>>;
+  volumenes?: Record<string, number>;
+  setVolumenes?: Dispatch<SetStateAction<Record<string, number>>>;
+  letraOldEnglish?: string[];
+  traduccion?: string[];
+  onLetraGenerada?: (estrofas: string[], traduccion: string[], modernEnglish?: string[]) => void;
+  onTransmitirEnTV?: (obra: ObraGenerada) => void;
+}
+
+const PISTAS_INICIALES: Record<string, string[]> = {
+  voz: [],
+  violin: [],
+  viola: [],
+  bajo: [],
+  percu: [],
+};
+
+const VOLUMENES_INICIALES: Record<string, number> = {
+  voz: 1.0,
+  violin: 0.9,
+  viola: 0.85,
+  bajo: 0.95,
+  percu: 0.9,
+};
+
+export default function SalaComposicion(props: SalaComposicionProps) {
+  const [vistaActiva, setVistaActiva] = useState<
+    'secuenciador' | 'escuela' | 'ia' | 'reinterpretar' | 'vocoder' | 'cabina' | 'mezcla'
+  >('secuenciador');
+
+  const [pistasLocal, setPistasLocal] = useState<Record<string, string[]>>(PISTAS_INICIALES);
+  const [nombreLocal, setNombreLocal] = useState('Nueva Canción de la Banda');
+  const [bpmLocal, setBpmLocal] = useState(150);
+  const [volumenesLocal, setVolumenesLocal] = useState<Record<string, number>>(VOLUMENES_INICIALES);
+  const [letraLocal, setLetraLocal] = useState<string[]>([]);
+  const [traduccionLocal, setTraduccionLocal] = useState<string[]>([]);
+
+  const pistas = props.pistas ?? pistasLocal;
+  const setPistas = props.setPistas ?? setPistasLocal;
+  const nombreProyecto = props.nombreProyecto ?? nombreLocal;
+  const setNombreProyecto = props.setNombreProyecto ?? setNombreLocal;
+  const bpm = props.bpm ?? bpmLocal;
+  const setBpm = props.setBpm ?? setBpmLocal;
+  const volumenes = props.volumenes ?? volumenesLocal;
+  const setVolumenes = props.setVolumenes ?? setVolumenesLocal;
+  const letraOldEnglish = props.letraOldEnglish ?? letraLocal;
+  const traduccion = props.traduccion ?? traduccionLocal;
+
+  const [pistaActiva, setPistaActiva] = useState<string>('voz');
+  const [grabando, setGrabando] = useState(false);
+  const [proyectosGuardados, setProyectosGuardados] = useState<ProyectoGaldr[]>([]);
+  const [mensajeEstado, setMensajeEstado] = useState<string | null>(null);
+  const [tomaVozCabina, setTomaVozCabina] = useState<Blob | null>(null);
+
+  const [textoVocoder, setTextoVocoder] = useState('HELIX GALDR OMEGA');
+  const [instrumentoVocoder, setInstrumentoVocoder] = useState<keyof typeof PRESETS_INSTRUMENTOS>('Tagelharpa');
+  const [driveTanh, setDriveTanh] = useState(3.0);
+
+  const resultadoVocoder = transmutarTextoARunas(textoVocoder, 0.4);
+
+  useEffect(() => {
+    setProyectosGuardados(obtenerProyectos());
+  }, []);
+
+  const mostrarAviso = (texto: string) => {
+    setMensajeEstado(texto);
+    setTimeout(() => {
+      setMensajeEstado((actual) => (actual === texto ? null : actual));
+    }, 2800);
+  };
+
+  const stepMs = Math.round((60 / Math.max(40, bpm)) * 1000);
+  const notaDurSec = Math.max(0.15, (stepMs / 1000) * 0.9);
+
+  const reproducirBanda = () => {
+    const maxLen = Math.max(0, ...Object.values(pistas).map((p) => p.length));
+    if (maxLen === 0) return;
+
+    for (let i = 0; i < maxLen; i++) {
+      BANDA.forEach((musico, idxMusico) => {
+        const glifo = pistas[musico.id]?.[i];
+        if (!glifo || glifo === '·') return;
+        const runa = RUNAS_33.find((r) => r.glyph === glifo);
+        if (runa) {
+          const faseZ4 = ((idxMusico + i) % 4) as 0 | 1 | 2 | 3;
+          const vol = volumenes[musico.id] ?? 1.0;
+          setTimeout(() => {
+            tocarInstrumento(runa.frecuenciaHz, musico.instrumento, notaDurSec, {
+              faseZ4,
+              driveTanh,
+              volumen: vol,
+            });
+          }, i * stepMs);
+        }
+      });
+    }
+  };
+
+  const reproducirVocoder = () => {
+    resultadoVocoder.pasos.forEach((paso, i) => {
+      setTimeout(() => {
+        tocarInstrumento(paso.runa.frecuenciaHz, instrumentoVocoder, notaDurSec, {
+          faseZ4: paso.faseZ4,
+          driveTanh,
+        });
+      }, i * stepMs);
+    });
+  };
+
+  const enviarVocoderASecuenciador = () => {
+    if (resultadoVocoder.glifos.length === 0) return;
+    setPistas((prev) => ({
+      ...prev,
+      [pistaActiva]: [...(prev[pistaActiva] ?? []), ...resultadoVocoder.glifos],
+    }));
+    setVistaActiva('secuenciador');
+    mostrarAviso(
+      `${resultadoVocoder.glifos.length} runas enviadas a ${BANDA.find((m) => m.id === pistaActiva)?.nombre ?? 'pista'}`,
+    );
+  };
+
+  const handleCargarObraGenerada = (obra: ObraGenerada) => {
+    setNombreProyecto(obra.titulo);
+    setBpm(Math.max(60, Math.min(220, obra.config.tempo)));
+    if (obra.pistas) {
+      setPistas((prev) => ({
+        ...prev,
+        voz: obra.pistas?.voz ?? prev.voz ?? [],
+        violin: obra.pistas?.violin ?? prev.violin ?? [],
+        viola: obra.pistas?.viola ?? prev.viola ?? [],
+        bajo: obra.pistas?.bajo ?? prev.bajo ?? [],
+        percu: obra.pistas?.percu ?? prev.percu ?? [],
+      }));
+    } else {
+      setPistas((prev) => ({
+        ...prev,
+        [pistaActiva]: obra.partitura,
+      }));
+    }
+    if (props.onLetraGenerada) {
+      props.onLetraGenerada(
+        obra.letra.estrofas,
+        obra.letra.traduccion,
+        obra.letra.modernEnglish,
+      );
+    } else {
+      setLetraLocal(obra.letra.estrofas);
+      setTraduccionLocal(obra.letra.traduccion);
+    }
+    setVistaActiva('secuenciador');
+    mostrarAviso(
+      obra.pistas
+        ? `Arreglo completo de 5 pistas "${obra.titulo}" cargado (${obra.config.tempo} BPM)`
+        : `Obra "${obra.titulo}" cargada en ${BANDA.find((m) => m.id === pistaActiva)?.nombre ?? 'pista'} (${obra.config.tempo} BPM)`,
+    );
+  };
+
+  const handleGrabar = async () => {
+    if (!grabando) {
+      const exito = iniciarGrabacion();
+      if (exito) {
+        setGrabando(true);
+        reproducirBanda();
+      } else {
+        mostrarAviso('El navegador no pudo iniciar la grabación de audio.');
+      }
+    } else {
+      const blob = await detenerGrabacion();
+      setGrabando(false);
+      if (blob) {
+        descargarAudio(blob, `${(nombreProyecto || 'galdr-obra').replace(/\s+/g, '_')}.webm`);
+        mostrarAviso('Audio descargado.');
+      }
+    }
+  };
+
+  const handleGuardar = () => {
+    guardarProyecto(nombreProyecto, pistas);
+    setProyectosGuardados(obtenerProyectos());
+    mostrarAviso('Proyecto guardado en el navegador.');
+  };
+
+  const handleCargar = (proyecto: ProyectoGaldr) => {
+    setPistas(proyecto.pistas);
+    setNombreProyecto(proyecto.nombre);
+    mostrarAviso(`Cargado: ${proyecto.nombre}`);
+  };
+
+  const handleEliminar = (id: string) => {
+    eliminarProyecto(id);
+    setProyectosGuardados(obtenerProyectos());
+  };
+
+  const musicoActivo = BANDA.find((m) => m.id === pistaActiva) ?? BANDA[0];
+
+  return (
+    <div className="p-6 bg-[#121212] text-stone-300 rounded-lg min-h-screen font-mono">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-6 bg-[#1c1c1c] p-4 rounded border border-stone-700 shadow-2xl">
+        <div className="flex flex-wrap items-center gap-4">
+          <h2 className="text-xl font-bold text-amber-500 tracking-widest uppercase">
+            Galdr TV · Altar de Control
+          </h2>
+
+          <div className="flex flex-wrap bg-black rounded p-1 border border-stone-800 gap-1">
+            <button
+              onClick={() => setVistaActiva('secuenciador')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'secuenciador'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              Secuenciador (Runas)
+            </button>
+            <button
+              onClick={() => setVistaActiva('escuela')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'escuela'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              G·1 Escuela de Runas
+            </button>
+            <button
+              onClick={() => setVistaActiva('ia')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'ia'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              IA Multiagente
+            </button>
+            <button
+              onClick={() => setVistaActiva('reinterpretar')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'reinterpretar'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              Reinterpretar Canción
+            </button>
+            <button
+              onClick={() => setVistaActiva('vocoder')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'vocoder'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              Vocoder P₃₃
+            </button>
+            <button
+              onClick={() => setVistaActiva('cabina')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'cabina'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              Cabina de Voz
+            </button>
+            <button
+              onClick={() => setVistaActiva('mezcla')}
+              className={`px-3 py-1 text-xs font-bold rounded transition-colors ${
+                vistaActiva === 'mezcla'
+                  ? 'bg-stone-700 text-amber-500'
+                  : 'text-stone-500 hover:text-stone-300'
+              }`}
+            >
+              La Fragua
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            value={nombreProyecto}
+            onChange={(e) => setNombreProyecto(e.target.value)}
+            className="bg-black border border-stone-700 rounded px-3 py-1.5 text-sm font-bold text-amber-400 w-48"
+          />
+
+          <label className="flex items-center gap-2 bg-black border border-stone-700 rounded px-2.5 py-1 text-xs">
+            <span className="text-stone-400 font-bold">BPM</span>
+            <input
+              type="number"
+              min={60}
+              max={220}
+              value={bpm}
+              onChange={(e) => setBpm(Math.max(60, Math.min(220, Number(e.target.value) || 120)))}
+              className="w-12 bg-transparent text-amber-400 font-bold text-right focus:outline-none"
+            />
+          </label>
+
+          <button
+            onClick={handleGuardar}
+            className="px-3 py-2 bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded text-xs font-bold transition-colors"
+          >
+            💾 Guardar
+          </button>
+          <button
+            onClick={reproducirBanda}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded font-bold text-xs shadow-lg transition-colors"
+          >
+            ▶ Reproducir
+          </button>
+          <button
+            onClick={handleGrabar}
+            className={`px-4 py-2 rounded font-bold text-xs text-white shadow-lg flex items-center gap-2 transition-colors ${
+              grabando ? 'bg-red-600 hover:bg-red-500 animate-pulse' : 'bg-green-600 hover:bg-green-500'
+            }`}
+          >
+            {grabando ? '⏹ Detener y Descargar' : '⏺ Grabar Audio'}
+          </button>
+        </div>
+      </div>
+
+      {mensajeEstado && (
+        <div className="mb-4 px-3 py-2 bg-emerald-950 border border-emerald-700 text-emerald-300 text-xs rounded">
+          {mensajeEstado}
+        </div>
+      )}
+
+      {vistaActiva === 'secuenciador' && (
+        <SecuenciadorRunico
+          BANDA={BANDA}
+          pistas={pistas}
+          setPistas={setPistas}
+          pistaActiva={pistaActiva}
+          setPistaActiva={setPistaActiva}
+          bpm={bpm}
+          volumenes={volumenes}
+          setVolumenes={setVolumenes}
+          driveTanh={driveTanh}
+          proyectosGuardados={proyectosGuardados}
+          onCargarProyecto={handleCargar}
+          onEliminarProyecto={handleEliminar}
+        />
+      )}
+
+      {vistaActiva === 'escuela' && (
+        <EscuelaRunas
+          onCargarLeccion={(lec) => {
+            setNombreProyecto(lec.titulo);
+            setBpm(lec.bpm);
+            setPistas((prev) => ({
+              ...prev,
+              voz: lec.pistas.voz ?? [],
+              violin: lec.pistas.violin ?? [],
+              viola: lec.pistas.viola ?? [],
+              bajo: lec.pistas.bajo ?? [],
+              percu: lec.pistas.percu ?? [],
+            }));
+            if (props.onLetraGenerada) {
+              props.onLetraGenerada([lec.estrofaOE], [lec.versoES], [lec.versoEN]);
+            } else {
+              setLetraLocal([lec.estrofaOE]);
+              setTraduccionLocal([lec.versoES]);
+            }
+            setVistaActiva('secuenciador');
+            mostrarAviso(`Lección cargada: "${lec.titulo}" (${lec.bpm} BPM)`);
+          }}
+        />
+      )}
+
+      {vistaActiva === 'ia' && (
+        <div className="max-w-4xl mx-auto">
+          <GeneradorIA
+            onEnviarASecuenciador={handleCargarObraGenerada}
+            onTransmitirEnTV={props.onTransmitirEnTV}
+          />
+        </div>
+      )}
+
+      {vistaActiva === 'reinterpretar' && (
+        <div className="max-w-5xl mx-auto">
+          <ReinterpretadorCancion
+            onEnviarASecuenciador={handleCargarObraGenerada}
+            onTransmitirEnTV={props.onTransmitirEnTV}
+          />
+        </div>
+      )}
+
+      {vistaActiva === 'vocoder' && (
+        <div className="bg-[#1c1c1c] p-6 rounded border border-stone-700 shadow-xl space-y-6">
+          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-stone-800 pb-4">
+            <div>
+              <h3 className="text-xl font-bold text-amber-500 tracking-widest uppercase">
+                Vocoder Fonético P₃₃ · Grupo ℤ₄
+              </h3>
+              <p className="text-xs text-stone-400 mt-1">
+                Transmutación fonética (Letra → AFI → Primo P₃₃ → Frecuencia) con saturación tanh({driveTanh.toFixed(1)}x)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={instrumentoVocoder}
+                onChange={(e) => setInstrumentoVocoder(e.target.value as keyof typeof PRESETS_INSTRUMENTOS)}
+                className="bg-black border border-stone-700 rounded px-3 py-1.5 text-xs text-amber-400"
+              >
+                {Object.keys(PRESETS_INSTRUMENTOS).map((k) => (
+                  <option key={k} value={k}>
+                    {PRESETS_INSTRUMENTOS[k].nombre}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-2 text-xs text-stone-400">
+                <span>tanh drive: {driveTanh.toFixed(1)}</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="6"
+                  step="0.5"
+                  value={driveTanh}
+                  onChange={(e) => setDriveTanh(Number(e.target.value))}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-stone-400 mb-2 uppercase">
+              Texto o verso en Old English / Futhark
+            </label>
+            <input
+              type="text"
+              value={textoVocoder}
+              onChange={(e) => setTextoVocoder(e.target.value)}
+              placeholder="Ej: HELIX GALDR OMEGA"
+              className="w-full bg-black border border-stone-700 rounded px-4 py-3 text-lg text-amber-400 font-bold"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-4 text-xs">
+            <div className="p-3 bg-black rounded border border-stone-800">
+              <div className="text-stone-500">Partitura Transmutada</div>
+              <div className="text-xl text-amber-400 tracking-widest mt-1">
+                {resultadoVocoder.glifos.join(' ') || '—'}
+              </div>
+            </div>
+            <div className="p-3 bg-black rounded border border-stone-800">
+              <div className="text-stone-500">Firma de Gödel (P₃₃)</div>
+              <div className="text-sm text-emerald-400 font-mono mt-1 break-all">
+                {resultadoVocoder.firmaGodel}
+              </div>
+            </div>
+            <div className="p-3 bg-black rounded border border-stone-800">
+              <div className="text-stone-500">DSP Racional (44.1 kHz)</div>
+              <div className="text-sm text-stone-200 mt-1">
+                {resultadoVocoder.muestrasEstimadas.toLocaleString()} muestras · {resultadoVocoder.pasos.length} runas
+              </div>
+            </div>
+          </div>
+
+          {resultadoVocoder.pasos.length > 0 && (
+            <div className="grid grid-cols-6 gap-2">
+              {resultadoVocoder.pasos.map((p, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() =>
+                    tocarInstrumento(p.runa.frecuenciaHz, instrumentoVocoder, 0.45, {
+                      faseZ4: p.faseZ4,
+                      driveTanh,
+                    })
+                  }
+                  className="p-2 bg-black hover:bg-stone-800 rounded border border-stone-800 text-left transition-colors"
+                >
+                  <div className="flex justify-between items-center">
+                    <span className="text-xl text-amber-400">{p.runa.glyph}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 bg-stone-800 text-emerald-400 rounded">
+                      ℤ₄:{p.faseZ4}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-stone-200 mt-1">
+                    {p.token} → {p.runa.nombre}
+                  </div>
+                  <div className="text-[11px] text-stone-400">
+                    {p.runa.fonema} · p={p.runa.primo} · {p.runa.frecuenciaHz.toFixed(1)} Hz
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={reproducirVocoder}
+              disabled={resultadoVocoder.pasos.length === 0}
+              className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded text-sm disabled:opacity-40 transition-colors"
+            >
+              ▶ Sintetizar con tanh({driveTanh.toFixed(1)}x) + ℤ₄
+            </button>
+            <button
+              onClick={enviarVocoderASecuenciador}
+              disabled={resultadoVocoder.pasos.length === 0}
+              className="px-6 py-3 bg-amber-700 hover:bg-amber-600 text-amber-100 font-bold rounded text-sm disabled:opacity-40 transition-colors"
+            >
+              ➕ Enviar al Secuenciador ({musicoActivo.nombre})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {vistaActiva === 'cabina' && (
+        <div className="flex justify-center mt-10">
+          <div className="w-full max-w-lg">
+            <CabinaVoz onTomaCapturada={setTomaVozCabina} />
+          </div>
+        </div>
+      )}
+
+      {vistaActiva === 'mezcla' && (
+        <MezcladorFinal
+          pistas={pistas}
+          bpm={bpm}
+          volumenes={volumenes}
+          nombreProyecto={nombreProyecto}
+          tomaVozCabina={tomaVozCabina}
+          letraInicial={letraOldEnglish}
+          traduccionInicial={traduccion}
+        />
+      )}
+    </div>
+  );
+}
+2. src/components/studio/SalaVerificacion.tsx
+Tsx
+import { RUNAS_33 } from '../../data/runas33';
+
+export default function SalaVerificacion() {
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-slate-900 mb-3">Verificación de runas</h2>
+      <p className="text-sm text-slate-600 mb-4">
+        33 runas · Nota MIDI · Escala · Fonema · Firma de Gödel
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-100">
+            <tr>
+              <th className="px-3 py-2 text-left">#</th>
+              <th className="px-3 py-2 text-left">Glifo</th>
+              <th className="px-3 py-2 text-left">Nombre</th>
+              <th className="px-3 py-2 text-left">Significado</th>
+              <th className="px-3 py-2 text-left">Frecuencia</th>
+              <th className="px-3 py-2 text-left">Nota</th>
+              <th className="px-3 py-2 text-left">Escala</th>
+              <th className="px-3 py-2 text-left">Fonema</th>
+              <th className="px-3 py-2 text-left">Gödel</th>
+              <th className="px-3 py-2 text-left">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {RUNAS_33.map((r) => {
+              const esPercusion = ['/f/', '/θ/', '/t/', '/k/', '/s/', '/ks/', '/kˠ/', '/st/'].includes(r.fonema);
+              return (
+                <tr key={r.index} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-3 py-2 text-slate-500">{r.index}</td>
+                  <td className="px-3 py-2 text-lg">{r.glyph}</td>
+                  <td className="px-3 py-2 font-medium">{r.nombre}</td>
+                  <td className="px-3 py-2 text-slate-600">{r.significado}</td>
+                  <td className="px-3 py-2">{r.frecuenciaHz.toFixed(2)} Hz</td>
+                  <td className="px-3 py-2 font-mono">{r.nota}</td>
+                  <td className="px-3 py-2 text-xs">{r.escala.join(', ')}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.fonema}</td>
+                  <td className="px-3 py-2 font-mono">{r.primo}</td>
+                  <td className="px-3 py-2">
+                    {esPercusion ? (
+                      <span className="text-yellow-600">🟡 Percusión</span>
+                    ) : (
+                      <span className="text-green-600">🟢 Cantable</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+3. src/components/studio/SalaSintesis.tsx
+Tsx
+import { useState } from 'react';
+import { INSTRUMENTOS_HISTORICOS } from '../../data/instrumentosHistoricos';
+import { GALDR_ENSEMBLE, Musico } from '../../data/galdrEnsemble';
+import { RUNAS_33 } from '../../data/runas33';
+import { PRESETS_INSTRUMENTOS, tocarInstrumento } from '../../utils/galdrAudio';
+import ReproductorRunas from './ReproductorRunas';
+
+export interface SalaSintesisProps {
+  volumenes?: Record<string, number>;
+  onChangeVolumen?: (id: string, val: number) => void;
+}
+
+const PRESET_HISTORICO_POR_VOZ: Record<string, keyof typeof PRESETS_INSTRUMENTOS> = {
+  soprano: 'Kulning',
+  tenor: 'Lur',
+  violin1: 'Fidla',
+  violin2: 'Fidla',
+  viola: 'Tagelharpa',
+  cello: 'Lur',
+  flauta: 'Kulning',
+  tambor: 'Tambor',
+};
+
+const PRESET_HISTORICO_POR_ID: Record<string, keyof typeof PRESETS_INSTRUMENTOS> = {
+  lur: 'Lur',
+  tagelharpa: 'Tagelharpa',
+  harpa: 'Fidla',
+  fidla: 'Fidla',
+  lyre: 'Tagelharpa',
+  kulning: 'Kulning',
+};
+
+export default function SalaSintesis({ volumenes, onChangeVolumen }: SalaSintesisProps) {
+  const [instrumentoSeleccionado, setInstrumentoSeleccionado] = useState<string | null>(null);
+  const [volumenesLocales, setVolumenesLocales] = useState<Record<string, number>>({
+    soprano: 0.9,
+    tenor: 0.85,
+    violin1: 0.9,
+    violin2: 0.8,
+    viola: 0.85,
+    cello: 0.95,
+    flauta: 0.8,
+    tambor: 0.9,
+  });
+
+  const obtenerVolumen = (id: string) => {
+    if (volumenes && volumenes[id] !== undefined) return volumenes[id];
+    return volumenesLocales[id] ?? 0.85;
+  };
+
+  const actualizarVolumen = (id: string, val: number) => {
+    if (onChangeVolumen) {
+      onChangeVolumen(id, val);
+    } else {
+      setVolumenesLocales((prev) => ({ ...prev, [id]: val }));
+    }
+  };
+
+  const audicionarVoz = (musico: Musico) => {
+    const preset = PRESET_HISTORICO_POR_VOZ[musico.id] ?? 'Fidla';
+    const vol = obtenerVolumen(musico.id);
+    musico.runas.forEach((glifo, idx) => {
+      const runa = RUNAS_33.find((r) => r.glyph === glifo);
+      if (!runa) return;
+      const faseZ4 = ((musico.primo + idx) % 4) as 0 | 1 | 2 | 3;
+      setTimeout(() => {
+        tocarInstrumento(runa.frecuenciaHz, preset, 0.4, {
+          faseZ4,
+          volumen: vol,
+        });
+      }, idx * 320);
+    });
+  };
+
+  const audicionarInstrumentoHistorico = (id: string) => {
+    const preset = PRESET_HISTORICO_POR_ID[id] ?? 'Fidla';
+    const notas = [261.63, 329.63, 392.44];
+    notas.forEach((hz, i) => {
+      setTimeout(() => {
+        tocarInstrumento(hz, preset, 0.45, { faseZ4: (i % 4) as 0 | 1 | 2 | 3 });
+      }, i * 320);
+    });
+  };
+
+  const instrumentoDetalle = INSTRUMENTOS_HISTORICOS.find((i) => i.id === instrumentoSeleccionado);
+
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-slate-900 mb-3">GaldrSynth — Sintetizador</h2>
+      <p className="text-sm text-slate-600 mb-4">
+        6 presets · 8 voces · Instrumentos históricos nórdicos · Todo procedural
+      </p>
+
+      <div className="mb-6">
+        <ReproductorRunas />
+      </div>
+
+      <div className="mb-6">
+        <h3 className="text-md font-semibold text-slate-800 mb-2">Instrumentos históricos</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {INSTRUMENTOS_HISTORICOS.map((inst) => (
+            <div
+              key={inst.id}
+              onClick={() => setInstrumentoSeleccionado(inst.id)}
+              className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                instrumentoSeleccionado === inst.id
+                  ? 'bg-blue-50 border-blue-500'
+                  : 'bg-slate-50 border-slate-200 hover:border-blue-300'
+              }`}
+            >
+              <div className="font-medium text-slate-900">{inst.nombre}</div>
+              <div className="text-xs text-slate-600 mt-1">{inst.descripcion}</div>
+              <div className="text-xs text-slate-500 mt-1">
+                Preset: {inst.preset} · Uso: {inst.uso}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {instrumentoDetalle && (
+        <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex-1">
+            <div className="text-sm font-medium text-blue-900 mb-1">
+              Modelo procedural: {instrumentoDetalle.nombre}
+            </div>
+            <p className="text-sm text-blue-800">{instrumentoDetalle.modeloProcedural}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => audicionarInstrumentoHistorico(instrumentoDetalle.id)}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors"
+          >
+            ▶ Probar timbre histórico
+          </button>
+        </div>
+      )}
+
+      <div className="bg-slate-50 rounded-lg border border-slate-300 p-6">
+        <div className="text-sm font-medium text-slate-700 mb-4">
+          Mezclador — Galdr Ensemble (8 voces interactivas con instrumentos históricos)
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+          {GALDR_ENSEMBLE.map((m) => {
+            const vol = obtenerVolumen(m.id);
+            const pct = Math.min(100, Math.round((vol / 1.2) * 100));
+            return (
+              <div
+                key={m.id}
+                className="text-center bg-white p-3 rounded-lg border border-slate-200 flex flex-col items-center"
+              >
+                <div className="w-full h-28 bg-slate-200 rounded-lg mb-2 relative overflow-hidden">
+                  <div
+                    className="absolute bottom-0 left-0 right-0 bg-blue-500 rounded-b-lg transition-all"
+                    style={{ height: `${pct}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1.2"
+                  step="0.05"
+                  value={vol}
+                  onChange={(e) => actualizarVolumen(m.id, Number(e.target.value))}
+                  aria-label={`Volumen ${m.nombre}`}
+                  className="w-full mb-1"
+                />
+                <div className="text-xs font-mono text-slate-700 mb-1">
+                  {Math.round(vol * 100)}%
+                </div>
+                <div className="text-xs font-medium text-slate-900">{m.nombre}</div>
+                <div className="text-[11px] text-slate-500">{m.instrumentoHistorico}</div>
+                <div className="text-[11px] text-slate-400 mb-2">Primo: {m.primo}</div>
+                <button
+                  type="button"
+                  onClick={() => audicionarVoz(m)}
+                  className="w-full px-2 py-1 bg-slate-800 hover:bg-blue-600 text-white text-[11px] font-medium rounded transition-colors"
+                >
+                  ▶ {m.runas.join(' ')}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+4. src/components/studio/SalaMezcla.tsx
+Tsx
+import { useEffect, useState } from 'react';
+import { BandaEQ, setMasterEQ } from '../../utils/galdrAudio';
+import {
+  descargarBlob,
+  generarDnaBlob,
+  generarMidiBlob,
+  generarPartituraHtmlBlob,
+  renderizarObraAWav,
+} from '../../utils/exportadores';
+import { generarVideoGaldrWebm } from '../../utils/videoGaldr';
+import { calcularFirmaGodel } from '../../utils/catalogo';
+
+export interface SalaMezclaProps {
+  nombreProyecto?: string;
+  pistas?: Record<string, string[]>;
+  bpm?: number;
+  volumenes?: Record<string, number>;
+  eq?: BandaEQ;
+  onChangeEq?: (nextEq: BandaEQ) => void;
+  letraOldEnglish?: string[];
+  traduccion?: string[];
+}
+
+const ARPEGIO_BASE = ['ᚠ', 'ᛜ', 'ᚨ', 'ᛜ', 'ᛖ', 'ᛣ', 'ᛜ', 'ᛏ', 'ᛗ', 'ᛏ', 'ᚱ', 'ᚨ', 'ᛜ', 'ᛣ', 'ᛗ', 'ᚠ'];
+
+const EQ_DEFAULT: BandaEQ = {
+  grave261: 50,
+  medio327: 50,
+  agudo392: 50,
+  muyAgudo519: 50,
+};
+
+const BANDAS_UI: Array<{ key: keyof BandaEQ; label: string }> = [
+  { key: 'grave261', label: '261 Hz (Grave)' },
+  { key: 'medio327', label: '327 Hz (Medio)' },
+  { key: 'agudo392', label: '392 Hz (Agudo)' },
+  { key: 'muyAgudo519', label: '519 Hz (Muy agudo)' },
+];
+
+export default function SalaMezcla({
+  nombreProyecto = 'Obra Galdr',
+  pistas,
+  bpm = 150,
+  volumenes,
+  eq,
+  onChangeEq,
+  letraOldEnglish = [],
+  traduccion = [],
+}: SalaMezclaProps) {
+  const [eqLocal, setEqLocal] = useState<BandaEQ>(EQ_DEFAULT);
+  const eqActual = eq ?? eqLocal;
+
+  const [masterizando, setMasterizando] = useState(false);
+  const [masterWav, setMasterWav] = useState<Blob | null>(null);
+  const [masterUrl, setMasterUrl] = useState<string | null>(null);
+  const [exportandoVideo, setExportandoVideo] = useState(false);
+  const [progresoVideo, setProgresoVideo] = useState(0);
+  const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [estado, setEstado] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMasterEQ(eqActual);
+  }, [eqActual]);
+
+  useEffect(() => {
+    if (!masterWav) {
+      setMasterUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(masterWav);
+    setMasterUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [masterWav]);
+
+  useEffect(() => {
+    if (!videoBlob) {
+      setVideoUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(videoBlob);
+    setVideoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoBlob]);
+
+  const tienePistas = pistas !== undefined && Object.values(pistas).some((p) => p.length > 0);
+  const pistasEfectivas: Record<string, string[]> =
+    tienePistas && pistas ? pistas : { violin: ARPEGIO_BASE };
+
+  const todasRunas = Object.values(pistasEfectivas).flat().filter((g) => g && g !== '·');
+  const firmaGodel = calcularFirmaGodel(todasRunas);
+  const nombreArchivoBase = (nombreProyecto || 'galdr-obra').trim().replace(/\s+/g, '_');
+
+  const actualizarBanda = (key: keyof BandaEQ, valor: number) => {
+    const next = { ...eqActual, [key]: valor };
+    setMasterEQ(next);
+    if (onChangeEq) {
+      onChangeEq(next);
+    } else {
+      setEqLocal(next);
+    }
+  };
+
+  const resetEq = () => {
+    setMasterEQ(EQ_DEFAULT);
+    if (onChangeEq) {
+      onChangeEq(EQ_DEFAULT);
+    } else {
+      setEqLocal(EQ_DEFAULT);
+    }
+  };
+
+  const handleMasterizar = async (): Promise<Blob | null> => {
+    setMasterizando(true);
+    setEstado(null);
+    try {
+      const wav = await renderizarObraAWav({
+        pistas: pistasEfectivas,
+        bpm,
+        volumenes,
+        eq: eqActual,
+        normalizarMaster: true,
+      });
+      setMasterWav(wav);
+      setEstado(
+        tienePistas
+          ? `Máster WAV forjado (${(wav.size / 1024).toFixed(1)} KB, normalizado a -1.0 dB).`
+          : `Secuenciador vacío: masterizado con arpegio rúnico base (${(wav.size / 1024).toFixed(1)} KB).`,
+      );
+      return wav;
+    } catch (e) {
+      console.error(e);
+      setEstado('Error al renderizar el máster WAV.');
+      return null;
+    } finally {
+      setMasterizando(false);
+    }
+  };
+
+  const handleExportarMidi = () => {
+    const midi = generarMidiBlob(pistasEfectivas, bpm);
+    descargarBlob(midi, `${nombreArchivoBase}.mid`);
+    setEstado(`Archivo MIDI (.mid) exportado a ${bpm} BPM.`);
+  };
+
+  const handleExportarWav = async () => {
+    const wav = await handleMasterizar();
+    if (wav) {
+      descargarBlob(wav, `${nombreArchivoBase}_MASTER.wav`);
+    }
+  };
+
+  const handleExportarDna = () => {
+    const dna = generarDnaBlob({
+      titulo: nombreProyecto,
+      bpm,
+      pistas: pistasEfectivas,
+      letraOldEnglish,
+      traduccion,
+    });
+    descargarBlob(dna, `${nombreArchivoBase}_DNA.json`);
+    setEstado('Archivo DNA (.json) con Firma de Gödel exportado.');
+  };
+
+  const handleExportarPartitura = () => {
+    const html = generarPartituraHtmlBlob({
+      titulo: nombreProyecto,
+      bpm,
+      pistas: pistasEfectivas,
+      letraOldEnglish,
+      traduccion,
+    });
+    descargarBlob(html, `${nombreArchivoBase}_Partitura.html`);
+    setEstado('Partitura HTML imprimible descargada (abrila e imprimí como PDF).');
+  };
+
+  const handleExportarVideo = async () => {
+    setExportandoVideo(true);
+    setProgresoVideo(0);
+    setEstado('Generando Video Rúnico 1280×720 con audio...');
+    try {
+      const wav = masterWav ?? (await handleMasterizar());
+      const video = await generarVideoGaldrWebm({
+        titulo: nombreProyecto,
+        bpm,
+        pistas: pistasEfectivas,
+        letraOldEnglish,
+        traduccion,
+        audioBlob: wav,
+        onProgreso: setProgresoVideo,
+      });
+      setVideoBlob(video);
+      descargarBlob(video, `${nombreArchivoBase}_GALDR_TV.webm`);
+      setEstado('Video Rúnico (.webm) exportado para Galdr TV.');
+    } catch (e) {
+      setEstado(e instanceof Error ? e.message : 'Error generando el video .webm.');
+    } finally {
+      setExportandoVideo(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Mezcla y Master</h2>
+          <p className="text-sm text-slate-600">
+            Balance de frecuencias · Masterización -14 LUFS / -1.0 dB · Exportación real
+          </p>
+        </div>
+        <div className="text-xs text-slate-500 font-mono">
+          Proyecto: <strong className="text-slate-800">{nombreProyecto}</strong> · {bpm} BPM ·{' '}
+          {todasRunas.length} runas
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-medium text-slate-700">Mezclador de frecuencias (EQ)</span>
+            <button
+              type="button"
+              onClick={resetEq}
+              className="text-xs text-blue-600 hover:underline"
+            >
+              Reset 0 dB
+            </button>
+          </div>
+          <div className="space-y-3">
+            {BANDAS_UI.map((b) => {
+              const val = eqActual[b.key];
+              const db = (((val - 50) / 50) * 12).toFixed(1);
+              return (
+                <div key={b.key} className="flex items-center gap-2">
+                  <span className="text-xs text-slate-600 w-36">{b.label}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={val}
+                    onChange={(e) => actualizarBanda(b.key, Number(e.target.value))}
+                    className="flex-1"
+                  />
+                  <span className="text-xs font-mono text-slate-700 w-16 text-right">
+                    {Number(db) > 0 ? `+${db}` : db} dB
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
+          <div className="text-sm font-medium text-slate-700 mb-3">Masterizador</div>
+          <div className="space-y-3">
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-600">LUFS objetivo:</span>
+              <span className="font-mono text-slate-900">-14.0</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-600">Pico máximo (normalización):</span>
+              <span className="font-mono text-slate-900">-1.0 dB</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-slate-600">Firma de Gödel (P₃₃):</span>
+              <span className="font-mono text-emerald-700 truncate max-w-[200px]" title={firmaGodel}>
+                {firmaGodel}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleMasterizar()}
+              disabled={masterizando}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
+            >
+              {masterizando ? 'Renderizando WAV offline...' : 'Masterizar y Preescuchar'}
+            </button>
+
+            {masterUrl && (
+              <div className="pt-2">
+                <audio src={masterUrl} controls className="w-full h-10" />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {estado && (
+        <div className="mt-4 px-3 py-2 bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-lg">
+          {estado}
+        </div>
+      )}
+
+      <div className="mt-6 grid grid-cols-2 md:grid-cols-5 gap-4">
+        <button
+          type="button"
+          onClick={handleExportarMidi}
+          className="p-4 bg-slate-50 rounded-lg border border-slate-200 hover:border-blue-400 text-left transition-colors"
+        >
+          <div className="font-medium text-slate-900">Exportar MIDI</div>
+          <div className="text-xs text-slate-500 mt-1">.mid ({bpm} BPM)</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleExportarWav()}
+          disabled={masterizando}
+          className="p-4 bg-slate-50 rounded-lg border border-slate-200 hover:border-blue-400 text-left transition-colors disabled:opacity-50"
+        >
+          <div className="font-medium text-slate-900">Exportar WAV</div>
+          <div className="text-xs text-slate-500 mt-1">.wav (16-bit PCM)</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleExportarVideo()}
+          disabled={exportandoVideo}
+          className="p-4 bg-purple-50 rounded-lg border border-purple-200 hover:border-purple-400 text-left transition-colors disabled:opacity-50"
+        >
+          <div className="font-medium text-purple-950">
+            {exportandoVideo ? `Video (${progresoVideo}%)` : 'Exportar Video'}
+          </div>
+          <div className="text-xs text-purple-700 mt-1">.webm (Runas + Letra)</div>
+        </button>
+        <button
+          type="button"
+          onClick={handleExportarDna}
+          className="p-4 bg-slate-50 rounded-lg border border-slate-200 hover:border-blue-400 text-left transition-colors"
+        >
+          <div className="font-medium text-slate-900">Exportar DNA</div>
+          <div className="text-xs text-slate-500 mt-1">.json (Gödel + Runas)</div>
+        </button>
+        <button
+          type="button"
+          onClick={handleExportarPartitura}
+          className="p-4 bg-slate-50 rounded-lg border border-slate-200 hover:border-blue-400 text-left transition-colors"
+        >
+          <div className="font-medium text-slate-900">Partitura Imprimible</div>
+          <div className="text-xs text-slate-500 mt-1">.html (PDF vía impresión)</div>
+        </button>
+      </div>
+
+      {videoUrl && (
+        <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+          <div className="text-xs font-medium text-slate-700 mb-2">Previsualización Video Galdr TV (.webm)</div>
+          <video src={videoUrl} controls className="w-full max-h-72 rounded border border-slate-300" />
+        </div>
+      )}
+    </div>
+  );
+}
+5. src/components/studio/SalaCatalogo.tsx
+Tsx
+import { useState, useEffect } from 'react';
+import { obtenerObras, eliminarObra, ObraMaestra } from '../../utils/catalogo';
+
+export default function SalaCatalogo() {
+  const [obras, setObras] = useState<ObraMaestra[]>([]);
+  const [obraSeleccionada, setObraSeleccionada] = useState<ObraMaestra | null>(null);
+
+  useEffect(() => {
+    const cargadas = obtenerObras();
+    setObras(cargadas);
+    if (cargadas.length > 0) {
+      setObraSeleccionada(cargadas[cargadas.length - 1]);
+    }
+  }, []);
+
+  const handleEliminar = (id: string) => {
+    eliminarObra(id);
+    const restantes = obtenerObras();
+    setObras(restantes);
+    if (obraSeleccionada?.id === id) setObraSeleccionada(null);
+  };
+
+  return (
+    <div className="grid grid-cols-12 gap-6 min-h-[540px] bg-[#121212] text-stone-300 p-6 rounded-lg font-mono">
+      <div className="col-span-4 bg-[#1c1c1c] p-4 rounded border border-stone-700 shadow-xl overflow-y-auto max-h-[80vh]">
+        <h3 className="text-lg font-bold text-amber-500 tracking-widest uppercase mb-4 border-b border-stone-800 pb-2">
+          Archivo Galdr TV
+        </h3>
+
+        {obras.length === 0 ? (
+          <p className="text-stone-500 text-sm italic">
+            No hay obras registradas. Forjá una nueva en el Altar de Control.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {obras.map((obra) => (
+              <div
+                key={obra.id}
+                onClick={() => setObraSeleccionada(obra)}
+                className={`p-3 rounded cursor-pointer transition-colors border ${
+                  obraSeleccionada?.id === obra.id
+                    ? 'bg-stone-800 border-amber-600'
+                    : 'bg-[#121212] border-stone-800 hover:bg-stone-800'
+                }`}
+              >
+                <div className="font-bold text-stone-200">{obra.titulo}</div>
+                <div className="text-xs text-stone-500 mt-1">{obra.fecha}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="col-span-8 bg-[#1c1c1c] p-6 rounded border border-stone-700 shadow-xl">
+        {!obraSeleccionada ? (
+          <div className="flex items-center justify-center h-full text-stone-600 italic">
+            Seleccioná una obra del archivo para ver su registro rúnico.
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <div className="flex justify-between items-start border-b border-stone-800 pb-4">
+              <div>
+                <h2 className="text-3xl font-bold text-amber-500">{obraSeleccionada.titulo}</h2>
+                <p className="text-sm text-stone-400 mt-1">Registrada el {obraSeleccionada.fecha}</p>
+              </div>
+              <button
+                onClick={() => handleEliminar(obraSeleccionada.id)}
+                className="text-xs text-red-500 hover:text-red-400 uppercase font-bold border border-red-900 px-2 py-1 rounded"
+              >
+                Borrar Obra
+              </button>
+            </div>
+
+            {obraSeleccionada.audioUrl ? (
+              <div className="p-4 bg-black rounded border border-stone-800">
+                <h4 className="text-sm font-bold text-stone-300 mb-2">Grabación Final</h4>
+                <audio src={obraSeleccionada.audioUrl} controls className="w-full h-10" />
+              </div>
+            ) : (
+              <div className="p-4 bg-[#0a0a0a] rounded border border-stone-800 text-center text-stone-500 text-sm italic">
+                (No hay audio mezclado adjunto a esta obra)
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-black p-4 rounded border border-stone-800">
+                <h4 className="text-sm font-bold text-amber-500 mb-2">Letra (Ænglisc)</h4>
+                <div className="text-stone-300 italic space-y-2">
+                  {obraSeleccionada.letraOldEnglish.map((linea, i) => (
+                    <p key={i} className="whitespace-pre-line">{linea}</p>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-black p-4 rounded border border-stone-800">
+                <h4 className="text-sm font-bold text-stone-400 mb-2">Traducción</h4>
+                <div className="text-stone-400 space-y-2">
+                  {obraSeleccionada.traduccion.map((linea, i) => (
+                    <p key={i} className="whitespace-pre-line">{linea}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#0a0a0a] p-4 rounded border border-stone-800">
+              <h4 className="text-sm font-bold text-stone-300 mb-2">Registro Rúnico</h4>
+              <div className="text-2xl text-amber-500 tracking-widest text-center mb-4">
+                {obraSeleccionada.partituraRunas.join(' ')}
+              </div>
+              <div className="text-xs text-stone-500 text-center uppercase tracking-widest border-t border-stone-800 pt-2 break-all">
+                Firma de Gödel (Autoría):{' '}
+                <span className="text-emerald-500 font-mono">{obraSeleccionada.firmaGodel}</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+6. src/components/studio/CabinaVoz.tsx
+Tsx
+import { useEffect, useState } from 'react';
+import { iniciarGrabacionVoz, detenerGrabacionVoz, descargarAudioVoz } from '../../utils/cabinaVoz';
+
+interface CabinaVozProps {
+  onTomaCapturada?: (blob: Blob) => void;
+}
+
+export default function CabinaVoz({ onTomaCapturada }: CabinaVozProps) {
+  const [grabando, setGrabando] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    };
+  }, [audioUrl]);
+
+  const handleGrabar = async () => {
+    if (!grabando) {
+      const exito = await iniciarGrabacionVoz();
+      if (exito) {
+        setGrabando(true);
+        setError(null);
+        setAudioBlob(null);
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        setAudioUrl(null);
+      } else {
+        setError('No se pudo acceder al micrófono. Revisá los permisos del navegador.');
+      }
+    } else {
+      const blob = await detenerGrabacionVoz();
+      setGrabando(false);
+      if (blob) {
+        setAudioBlob(blob);
+        onTomaCapturada?.(blob);
+        const url = URL.createObjectURL(blob);
+        setAudioUrl(url);
+      }
+    }
+  };
+
+  const handleDescargar = () => {
+    if (audioBlob) {
+      descargarAudioVoz(audioBlob, 'toma-voz.webm');
+    }
+  };
+
+  return (
+    <div className="bg-[#1c1c1c] p-6 rounded border border-stone-700 shadow-xl">
+      <div className="text-center mb-6">
+        <h3 className="text-xl font-bold text-amber-500 tracking-widest uppercase">Cabina de Voz</h3>
+        <p className="text-xs text-stone-400 mt-1">Captura de la crudeza humana</p>
+      </div>
+
+      <div className="flex flex-col items-center justify-center space-y-4">
+        <button
+          onClick={handleGrabar}
+          className={`w-32 h-32 rounded-full flex items-center justify-center text-2xl font-bold transition-all shadow-[0_0_20px_rgba(0,0,0,0.5)] border-4 ${
+            grabando
+              ? 'bg-red-900 border-red-500 text-red-200 animate-pulse'
+              : 'bg-stone-800 border-amber-600 text-amber-500 hover:bg-stone-700'
+          }`}
+        >
+          {grabando ? '⏹' : '⏺'}
+        </button>
+
+        <div className="text-stone-300 text-sm font-bold">
+          {grabando ? 'GRABANDO... (Hablá o cantá)' : 'PRESIONÁ PARA GRABAR'}
+        </div>
+
+        {error && (
+          <div className="p-2 bg-red-900 border border-red-700 text-red-200 text-xs rounded">
+            {error}
+          </div>
+        )}
+
+        {audioUrl && (
+          <div className="mt-6 w-full p-4 bg-black rounded border border-stone-800 flex flex-col items-center gap-3">
+            <h4 className="text-sm text-amber-500 font-bold">Toma capturada</h4>
+            <audio src={audioUrl} controls className="w-full h-10" />
+            <div className="text-xs text-emerald-400">
+              Disponible automáticamente en La Fragua para mezclar.
+            </div>
+            <button
+              onClick={handleDescargar}
+              className="px-4 py-2 bg-stone-700 hover:bg-stone-600 text-stone-200 text-xs rounded border border-stone-500 transition-colors"
+            >
+              💾 Descargar Toma (.webm)
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+Pídeme BLOQUE 2B para recibir los 5 submódulos restantes del estudio (SecuenciadorRunico.tsx, GeneradorIA.tsx, MezcladorFinal.tsx, ReinterpretadorCancion.tsx y GaldrAgentChat.tsx), o BLOQUE 3 / BLOQUE 4.
