@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   Radio,
@@ -35,6 +35,7 @@ import SecuenciadorRunico, { BandaMiembro } from './studio/SecuenciadorRunico';
 import CabinaVoz from './studio/CabinaVoz';
 import SalaVerificacion from './studio/SalaVerificacion';
 import SalaCatalogo from './studio/SalaCatalogo';
+import { EstudioHolograficoHelix } from './studio/EstudioHolograficoHelix';
 
 interface ProceduralCinemaStudioPanelProps {
   onConnectStudioToMcr: (
@@ -47,7 +48,7 @@ interface ProceduralCinemaStudioPanelProps {
   isBroadcastAudioUnlocked?: boolean;
 }
 
-type StudioWorkspaceTab = 'director10d' | 'secuenciador' | 'cabina_voz' | 'verificacion33' | 'catalogo';
+type StudioWorkspaceTab = 'director10d' | 'secuenciador' | 'cabina_voz' | 'verificacion33' | 'catalogo' | 'holo_estudio';
 
 const BANDA_INICIAL: readonly BandaMiembro[] = [
   { id: 'voz', nombre: 'Kulning', instrumento: 'Kulning', dotColor: 'bg-cyan-400', chipClass: 'bg-cyan-950/70 border-cyan-500/60 text-cyan-200' },
@@ -561,6 +562,7 @@ export const ProceduralCinemaStudioPanel: React.FC<ProceduralCinemaStudioPanelPr
           { id: 'cabina_voz' as const, label: 'Cabina Voz', icon: Mic },
           { id: 'verificacion33' as const, label: 'Memoria 33 Runas', icon: Table2 },
           { id: 'catalogo' as const, label: 'Archivo P₃₃', icon: Archive },
+          { id: 'holo_estudio' as const, label: 'Elenco Holográfico (9)', icon: Sparkles },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -965,6 +967,12 @@ export const ProceduralCinemaStudioPanel: React.FC<ProceduralCinemaStudioPanelPr
       {activeTab === 'cabina_voz' && <CabinaVoz />}
       {activeTab === 'verificacion33' && <SalaVerificacion />}
       {activeTab === 'catalogo' && <SalaCatalogo />}
+      {activeTab === 'holo_estudio' && (
+        <EstudioHolograficoHelix
+          onSendLiveStream={(stream) => onConnectStudioToMcr(stream, 'pgm', 'cam1', { title: 'ELENCO HOLOGRÁFICO P33 · EN VIVO' })}
+        />
+      )}
     </section>
   );
 };
+

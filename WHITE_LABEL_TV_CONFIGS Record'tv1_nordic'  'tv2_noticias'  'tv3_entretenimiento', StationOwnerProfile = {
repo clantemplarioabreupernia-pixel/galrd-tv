@@ -1,0 +1,48 @@
+[1mdiff --git a/src/components/ProceduralCinemaStudioPanel.tsx b/src/components/ProceduralCinemaStudioPanel.tsx[m
+[1mindex 485c101..d427b9a 100644[m
+[1m--- a/src/components/ProceduralCinemaStudioPanel.tsx[m
+[1m+++ b/src/components/ProceduralCinemaStudioPanel.tsx[m
+[36m@@ -1,4 +1,4 @@[m
+[31m-import React, { useEffect, useMemo, useRef, useState } from 'react';[m
+[32m+[m[32m﻿import React, { useEffect, useMemo, useRef, useState } from 'react';[m
+ import {[m
+   Volume2,[m
+   Radio,[m
+[36m@@ -35,6 +35,7 @@[m [mimport SecuenciadorRunico, { BandaMiembro } from './studio/SecuenciadorRunico';[m
+ import CabinaVoz from './studio/CabinaVoz';[m
+ import SalaVerificacion from './studio/SalaVerificacion';[m
+ import SalaCatalogo from './studio/SalaCatalogo';[m
+[32m+[m[32mimport { EstudioHolograficoHelix } from './studio/EstudioHolograficoHelix';[m
+ [m
+ interface ProceduralCinemaStudioPanelProps {[m
+   onConnectStudioToMcr: ([m
+[36m@@ -47,7 +48,7 @@[m [minterface ProceduralCinemaStudioPanelProps {[m
+   isBroadcastAudioUnlocked?: boolean;[m
+ }[m
+ [m
+[31m-type StudioWorkspaceTab = 'director10d' | 'secuenciador' | 'cabina_voz' | 'verificacion33' | 'catalogo';[m
+[32m+[m[32mtype StudioWorkspaceTab = 'director10d' | 'secuenciador' | 'cabina_voz' | 'verificacion33' | 'catalogo' | 'holo_estudio';[m
+ [m
+ const BANDA_INICIAL: readonly BandaMiembro[] = [[m
+   { id: 'voz', nombre: 'Kulning', instrumento: 'Kulning', dotColor: 'bg-cyan-400', chipClass: 'bg-cyan-950/70 border-cyan-500/60 text-cyan-200' },[m
+[36m@@ -561,6 +562,7 @@[m [mexport const ProceduralCinemaStudioPanel: React.FC<ProceduralCinemaStudioPanelPr[m
+           { id: 'cabina_voz' as const, label: 'Cabina Voz', icon: Mic },[m
+           { id: 'verificacion33' as const, label: 'Memoria 33 Runas', icon: Table2 },[m
+           { id: 'catalogo' as const, label: 'Archivo P₃₃', icon: Archive },[m
+[32m+[m[32m          { id: 'holo_estudio' as const, label: 'Elenco Holográfico (9)', icon: Sparkles },[m
+         ].map((tab) => {[m
+           const Icon = tab.icon;[m
+           const active = activeTab === tab.id;[m
+[36m@@ -965,6 +967,12 @@[m [mexport const ProceduralCinemaStudioPanel: React.FC<ProceduralCinemaStudioPanelPr[m
+       {activeTab === 'cabina_voz' && <CabinaVoz />}[m
+       {activeTab === 'verificacion33' && <SalaVerificacion />}[m
+       {activeTab === 'catalogo' && <SalaCatalogo />}[m
+[32m+[m[32m      {activeTab === 'holo_estudio' && ([m
+[32m+[m[32m        <EstudioHolograficoHelix[m
+[32m+[m[32m          onSendLiveStream={(stream) => onConnectStudioToMcr(stream, 'pgm', 'cam1', { title: 'ELENCO HOLOGRÁFICO P33 · EN VIVO' })}[m
+[32m+[m[32m        />[m
+[32m+[m[32m      )}[m
+     </section>[m
+   );[m
+ };[m
+[41m+[m

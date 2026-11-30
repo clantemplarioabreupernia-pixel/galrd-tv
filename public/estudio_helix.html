@@ -1,0 +1,246 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>GALDR TV — Estudio Holográfico HELIX P33</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',system-ui,monospace}
+body{margin:0;background:#030509;color:#e2e8f0;display:grid;grid-template-columns:295px 1fr 310px;height:100vh;overflow:hidden}
+section{border-right:1px solid #162235;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;background:#070b14}
+h2{font-size:12px;margin:0;color:#00f0ff;text-transform:uppercase;letter-spacing:.8px}
+.sub{font-size:10px;color:#64748b}
+.card{background:#0c1322;border:1px solid #1e293b;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:5px 7px;background:#070c17;border:1px solid #1e293b;border-radius:4px;font-size:11px;cursor:pointer}
+.row.sel{border-color:#00f0ff;background:#092636;box-shadow:0 0 8px rgba(0,240,255,.15)}
+label{font-size:10px;color:#cbd5e1;display:flex;justify-content:space-between}
+input,select,textarea{width:100%;background:#050811;color:#f8fafc;border:1px solid #28374d;padding:5px 7px;border-radius:4px;font-size:11px}
+textarea{min-height:72px}
+button{background:linear-gradient(90deg,#00f0ff,#38bdf8);color:#020617;border:none;padding:9px;font-weight:700;border-radius:4px;cursor:pointer;font-size:11px}
+button.sec{background:#162235;color:#38bdf8}
+.vp{position:relative;background:#020408;border:1px solid #00f0ff44;border-radius:6px;height:280px;overflow:hidden;box-shadow:inset 0 0 30px rgba(0,240,255,.08)}
+canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;top:6px;left:6px;right:6px;display:flex;justify-content:space-between;font-size:10px;background:rgba(3,5,9,.85);padding:4px 8px;border-radius:4px;border:1px solid #00f0ff33}
+.slot{display:flex;justify-content:space-between;padding:5px 7px;border-radius:4px;font-size:11px;background:#070c17;border:1px solid #1e293b;cursor:pointer}
+.slot.sel{border-color:#38bdf8;background:#0d2238}
+.slot.ok{border-left:3px solid #00f0ff}
+.pill{font-size:9px;padding:2px 5px;border-radius:3px;background:#162235;color:#00f0ff}
+</style>
+</head>
+<body>
+<section>
+  <div><h2>1. Elenco Holográfico (9 Agentes)</h2><div class="sub">Interferencia de Fase P33 + Cauchy</div></div>
+  <div class="card" id="crewBox"></div>
+  <div class="card">
+    <label>Runa Portadora (F₀=261.6256 Hz)</label>
+    <select id="runeSel"></select>
+    <label>Dispersión Cauchy B (Holograma) <span id="vCauchy">0.0042</span></label>
+    <input type="range" id="inCauchy" min="0.001" max="0.009" step="0.0002" value="0.0042" />
+    <label>Coherencia de Fase (Armónicos) <span id="vHarm">7</span></label>
+    <input type="range" id="inHarm" min="3" max="15" step="1" value="7" />
+  </div>
+</section>
+<section>
+  <div><h2>2. Proyector Holográfico Interferométrico</h2><div class="sub">Zero-GC · 60 FPS · Exportación directa a Stream</div></div>
+  <div class="vp">
+    <div class="hud"><span id="hTime">HORA: 08:00</span><span id="hStat">HAZ COHERENTE · 60 FPS</span></div>
+    <canvas id="cv" width="960" height="540"></canvas>
+  </div>
+  <div class="card">
+    <input type="text" id="pTitle" value="Fréttir Rúnar — Proyección Holográfica" />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <select id="pCat">
+        <option value="NOTICIAS">NOTICIAS</option>
+        <option value="CULTURA">CULTURA</option>
+        <option value="MUSICAL">MUSICAL</option>
+        <option value="REALITY_SHOW">REALITY_SHOW</option>
+        <option value="DOCUMENTAL">DOCUMENTAL</option>
+        <option value="ESPECIAL">ESPECIAL</option>
+      </select>
+      <input type="number" id="pSec" min="5" max="120" value="10" title="Segundos de grabación" />
+    </div>
+    <textarea id="pScript">[00:00] Fréttamaður: Transmitiendo en campo holográfico P33 desde GALDR TV.
+[00:04] Hirðfífl: ¡Sin mallas pesadas, pura interferencia de luz y sonido!
+[00:08] Völva: La audiencia modula las ondas en tiempo real desde el chat.</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:6px">
+      <button type="button" class="sec" id="bPrev">Proyectar Ensayo</button>
+      <button type="button" id="bPush">⬇ GRABAR HOLOGRAMA Y BAJAR AL HORARIO</button>
+    </div>
+  </div>
+</section>
+<section>
+  <div><h2>3. Parrilla Oficial (24 Horas)</h2><div class="sub">galdr_tv_schedule_v1 + Vault</div></div>
+  <div class="card" id="schedBox"></div>
+</section>
+<script>
+const F0=163516/625;
+const RUNAS=[
+ {g:'ᚠ',n:'Fehu',p:2,r:1.0,nota:'C4',c:'#00f0ff',v:0.95,f1:320},
+ {g:'ᚢ',n:'Uruz',p:3,r:9/8,nota:'D4',c:'#f59e0b',v:1.45,f1:300},
+ {g:'ᚦ',n:'Thorn',p:5,r:6/5,nota:'D#4',c:'#ff3b5c',v:2.05,f1:350},
+ {g:'ᚩ',n:'Os',p:7,r:5/4,nota:'E4',c:'#38bdf8',v:1.10,f1:500},
+ {g:'ᚱ',n:'Rad',p:11,r:4/3,nota:'F4',c:'#ffd166',v:1.55,f1:420},
+ {g:'ᚳ',n:'Cen',p:13,r:3/2,nota:'G4',c:'#f97316',v:1.70,f1:320},
+ {g:'ᚷ',n:'Gyfu',p:17,r:8/5,nota:'G#4',c:'#10b981',v:1.05,f1:300},
+ {g:'ᚹ',n:'Wynn',p:19,r:5/3,nota:'A4',c:'#eab308',v:1.25,f1:310},
+ {g:'ᛋ',n:'Sigel',p:53,r:2.0,nota:'C5',c:'#facc15',v:1.40,f1:300},
+ {g:'ᛟ',n:'Ethel',p:109,r:9/4,nota:'D5',c:'#a855f7',v:1.30,f1:360},
+ {g:'ᛢ',n:'Cweorth',p:113,r:5/2,nota:'E5',c:'#ec4899',v:1.65,f1:330},
+ {g:'ᚸ',n:'Gar',p:137,r:3.0,nota:'G5',c:'#00ffcc',v:1.50,f1:310}
+];
+const CREW=[
+ {name:'Fréttamaður',role:'Presentador',ri:11,cb:0.0035,h:7,on:true},
+ {name:'Skáld',role:'Narrador',ri:9,cb:0.0042,h:9,on:true},
+ {name:'Völva',role:'Oráculo Chat',ri:10,cb:0.0058,h:11,on:true},
+ {name:'Hirðfífl',role:'Comentarista',ri:7,cb:0.0064,h:6,on:true},
+ {name:'Dvergr',role:'Dir.Técnico',ri:5,cb:0.0028,h:5,on:false},
+ {name:'Galdramaður',role:'Bardo',ri:3,cb:0.0050,h:12,on:false},
+ {name:'Rúnameistari',role:'Lenguas',ri:0,cb:0.0039,h:8,on:false},
+ {name:'Valkyrja',role:'Moderadora',ri:2,cb:0.0044,h:10,on:false},
+ {name:'Smiðr',role:'Utilería',ri:1,cb:0.0032,h:7,on:false}
+];
+let selAg=0,selHr='08:00',prevEnd=0,recOn=false;
+const SKEY='galdr_tv_schedule_v1',DB='CristalTvLocalVault_v1',ST='videos';
+
+function saveVault(rec){
+ return new Promise((res,rej)=>{
+  const q=indexedDB.open(DB,1);
+  q.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains(ST))d.createObjectStore(ST,{keyPath:'id'});};
+  q.onsuccess=()=>{const tx=q.result.transaction(ST,'readwrite');tx.objectStore(ST).put(rec);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);};
+ });
+}
+const rs=document.getElementById('runeSel');
+RUNAS.forEach((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${r.g} ${r.n} p=${r.p} (${(F0*r.r).toFixed(1)}Hz)`;rs.appendChild(o);});
+
+function drawCrew(){
+ const b=document.getElementById('crewBox');b.innerHTML='';
+ CREW.forEach((a,i)=>{
+  const r=RUNAS[a.ri],d=document.createElement('div');
+  d.className='row'+(i===selAg?' sel':'');
+  d.innerHTML=`<span><input type="checkbox" ${a.on?'checked':''} style="width:auto"> <b style="color:${r.c}">${a.name}</b> (${a.role})</span><span class="pill">${r.g} p=${r.p}</span>`;
+  d.querySelector('input').onclick=e=>{e.stopPropagation();a.on=e.target.checked;};
+  d.onclick=()=>{selAg=i;rs.value=a.ri;document.getElementById('inCauchy').value=a.cb;document.getElementById('inHarm').value=a.h;drawCrew();};
+  b.appendChild(d);
+ });
+}
+rs.onchange=e=>{CREW[selAg].ri=+e.target.value;drawCrew();};
+document.getElementById('inCauchy').oninput=e=>{CREW[selAg].cb=+e.target.value;document.getElementById('vCauchy').textContent=e.target.value;};
+document.getElementById('inHarm').oninput=e=>{CREW[selAg].h=+e.target.value;document.getElementById('vHarm').textContent=e.target.value;};
+
+function getSched(){try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch{return[]}}
+function drawSched(){
+ const b=document.getElementById('schedBox'),it=getSched();b.innerHTML='';
+ for(let h=0;h<24;h++){
+  const hh=String(h).padStart(2,'0')+':00',f=it.find(x=>x.time===hh),d=document.createElement('div');
+  d.className='slot'+(hh===selHr?' sel':'')+(f?' ok':'');
+  d.innerHTML=`<span><b>${hh}</b> · ${f?f.title:'Libre'}</span><span class="pill">${f?f.type:'-'}</span>`;
+  d.onclick=()=>{selHr=hh;document.getElementById('hTime').textContent='HORA: '+hh;drawSched();};
+  b.appendChild(d);
+ }
+}
+document.getElementById('bPrev').onclick=()=>{prevEnd=performance.now()+5000;};
+
+// Proyector Holográfico por Interferencia de Ondas (Cero mallas pesadas, 60 FPS)
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+function drawHologramAvatar(cx,cy,t,ag,runa,talking){
+ const phase=t*0.003+(runa.p*0.37);
+ const energy=talking?(0.65+0.35*Math.sin(t*(runa.f1*0.00012))):0.22;
+ const disp=ag.cb*2200; // Dispersión cromática Cauchy RGB
+
+ // 1. Haz de proyección inferior (cono láser coherente)
+ const beam=ctx.createLinearGradient(cx,cy+95,cx,cy-75);
+ beam.addColorStop(0,runa.c+'44');
+ beam.addColorStop(1,'transparent');
+ ctx.fillStyle=beam;
+ ctx.beginPath();ctx.moveTo(cx-16,cy+95);ctx.lineTo(cx-68,cy-70);ctx.lineTo(cx+68,cy-70);ctx.lineTo(cx+16,cy+95);ctx.closePath();ctx.fill();
+
+ // 2. Anillos interferométricos con aberración espectral Cauchy (R, G, B)
+ const channels=[{col:'#ff2a6d',off:-disp},{col:runa.c,off:0},{col:'#05d9e8',off:disp}];
+ ctx.globalCompositeOperation='lighter';
+ channels.forEach(ch=>{
+  ctx.strokeStyle=ch.col;
+  ctx.lineWidth=talking?1.6:1.0;
+  for(let ring=1;ring<=ag.h;ring++){
+   const baseR=12+ring*7.5;
+   ctx.beginPath();
+   for(let s=0;s<=48;s++){
+    const ang=(s/48)*Math.PI*2;
+    const mod=Math.sin(ang*(runa.p%7+3)+phase*ring*0.4)*energy*6.5;
+    const rx=(baseR+mod)*0.82;
+    const ry=(baseR+mod)*1.12;
+    const px=cx+ch.off+Math.cos(ang)*rx;
+    const py=cy+Math.sin(ang)*ry;
+    s===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+   }
+   ctx.closePath();ctx.stroke();
+  }
+ });
+ ctx.globalCompositeOperation='source-over';
+
+ // 3. Líneas de escaneo holográfico (Scanlines)
+ ctx.fillStyle=runa.c+'33';
+ for(let y=cy-58;y<cy+58;y+=5){
+  const wScan=Math.sqrt(Math.max(0,3400-(y-cy)*(y-cy)))*0.75;
+  ctx.fillRect(cx-wScan,y+(t*0.02)%5,wScan*2,1.2);
+ }
+
+ // 4. Onda vocal central (Formante F1)
+ ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();
+ for(let x=-22;x<=22;x+=2){
+  const amp=talking?Math.sin(x*0.35+t*0.04)*energy*14:1.5;
+  x===-22?ctx.moveTo(cx+x,cy+18+amp):ctx.lineTo(cx+x,cy+18+amp);
+ }
+ ctx.stroke();
+
+ // 5. Glifo Rúnico y Telemetría
+ ctx.fillStyle=runa.c;ctx.font='bold 22px serif';ctx.textAlign='center';ctx.fillText(runa.g,cx,cy-76);
+ ctx.fillStyle='#f8fafc';ctx.font='bold 12px monospace';ctx.fillText(ag.name,cx,cy+112);
+ ctx.fillStyle='#64748b';ctx.font='10px monospace';ctx.fillText(`${runa.nota} · ${(F0*runa.r).toFixed(1)}Hz`,cx,cy+125);
+}
+
+function loop(t){
+ const w=cv.width,h=cv.height;
+ ctx.fillStyle='#020408';ctx.fillRect(0,0,w,h);
+
+ // Rejilla holográfica de suelo
+ ctx.strokeStyle='#0c1a2e';ctx.lineWidth=1;
+ for(let x=0;x<w;x+=48){ctx.beginPath();ctx.moveTo(x,h*0.72);ctx.lineTo(x,h);ctx.stroke();}
+ for(let y=h*0.72;y<h;y+=18){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+
+ const act=CREW.filter(a=>a.on),spk=recOn||t<prevEnd,si=act.length?Math.floor(t/1500)%act.length:-1;
+ act.forEach((a,i)=>{
+  const r=RUNAS[a.ri],cx=(w/(act.length+1))*(i+1),cy=h*0.42;
+  drawHologramAvatar(cx,cy,t,a,r,spk&&i===si);
+ });
+
+ // Cintillo Broadcast
+ const ls=document.getElementById('pScript').value.split('\n').filter(Boolean);
+ ctx.fillStyle='rgba(3,6,14,.92)';ctx.fillRect(20,h-74,w-40,54);ctx.strokeStyle='#00f0ff';ctx.strokeRect(20,h-74,w-40,54);
+ ctx.fillStyle='#00f0ff';ctx.font='bold 12px monospace';ctx.textAlign='left';ctx.fillText('GALDR TV HOLO-STREAM · '+document.getElementById('pTitle').value,34,h-52);
+ ctx.fillStyle='#e2e8f0';ctx.font='13px sans-serif';ctx.fillText(ls[Math.floor(t/3000)%ls.length]||'',34,h-30);
+ requestAnimationFrame(loop);
+}
+
+document.getElementById('bPush').onclick=async()=>{
+ const btn=document.getElementById('bPush'),st=document.getElementById('hStat');
+ const sec=Math.max(5,Math.min(120,+document.getElementById('pSec').value||10));
+ btn.disabled=true;recOn=true;st.textContent='GRABANDO HOLOGRAMA '+sec+'s...';
+ const ac=new AudioContext(),dst=ac.createMediaStreamDestination(),osc=ac.createOscillator(),gn=ac.createGain();
+ osc.type='sine';osc.frequency.value=F0*RUNAS[CREW[selAg].ri].r;gn.gain.value=0.08;osc.connect(gn);gn.connect(dst);osc.start();
+ const ms=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dst.stream.getAudioTracks()]);
+ const ch=[],mr=new MediaRecorder(ms,{mimeType:'video/webm'});
+ mr.ondataavailable=e=>{if(e.data.size>0)ch.push(e.data)};
+ mr.onstop=async()=>{
+  osc.stop();await ac.close();recOn=false;
+  const blob=new Blob(ch,{type:'video/webm'}),id='holo_'+Date.now(),title=document.getElementById('pTitle').value,cat=document.getElementById('pCat').value;
+  await saveVault({id,fileName:id+'.webm',title,blob,durationStr:'00:'+String(sec).padStart(2,'0'),durationSeconds:sec,category:cat,sponsor:'HELIX HOLO-P33',time:selHr,dayOffset:0,orderIndex:+selHr.split(':'),createdAt:Date.now()});
+  const cur=getSched().filter(x=>!(x.time===selHr&&(x.dayOffset??0)===0));
+  cur.push({id,dayOffset:0,dateStr:new Date().toISOString().split('T'),time:selHr,title,type:cat,description:document.getElementById('pScript').value.slice(0,120),sponsor:'HELIX HOLO-P33'});
+  localStorage.setItem(SKEY,JSON.stringify(cur));
+  btn.disabled=false;st.textContent='HOLOGRAMA BAJADO A '+selHr;drawSched();
+ };
+ mr.start();setTimeout(()=>mr.stop(),sec*1000);
+};
+drawCrew();drawSched();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
